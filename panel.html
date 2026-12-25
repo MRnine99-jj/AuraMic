@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuraMic Voice</title>
+<link rel="icon" type="image/png" sizes="256x256" href="/icon.png?v=220">
+<link rel="shortcut icon" href="/favicon.ico?v=220">
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+  :root{
+    --bg: transparent;
+    --card: rgba(18, 24, 38, 0.78);
+    --card2: rgba(10, 15, 26, 0.62);
+    --line: rgba(255, 255, 255, 0.16);
+    --sheen: linear-gradient(155deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.02) 48%, rgba(255,255,255,0.04) 100%);
+    --shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 10px 28px rgba(0,0,0,0.34);
+    --txt: #f8fafc;
+    --dim: #c2cde0;
+    --accent: #0a84ff;
+    --ok: #30d158;
+    --warn: #ffd60a;
+    --err: #ff453a;
+    --brand: linear-gradient(135deg, #ffffff 0%, #9ad5ff 55%, #5eb0ff 100%);
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --card: rgba(255, 255, 255, 0.80);
+      --card2: rgba(241, 245, 252, 0.82);
+      --line: rgba(255, 255, 255, 0.92);
+      --sheen: linear-gradient(155deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.18) 52%, rgba(255,255,255,0.40) 100%);
+      --shadow: inset 0 1px 0 rgba(255,255,255,0.96), 0 0 0 1px rgba(15,23,42,0.06), 0 8px 24px rgba(15,23,42,0.08);
+      --txt: #0f172a;
+      --dim: #475569;
+      --accent: #007aff;
+      --ok: #28cd41;
+      --warn: #d97706;
+      --err: #ff3b30;
+      --brand: linear-gradient(135deg, #0058d6 0%, #007aff 55%, #5856d6 100%);
+    }
+  }
+  *{box-sizing:border-box}
+  html{background:transparent;color-scheme:dark light}
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:rgba(148,163,184,.36);border-radius:999px}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.58)}
+  body{
+    margin:0;padding:12px 14px;background:var(--bg);color:var(--txt);
+    font-family:"SF Pro Display","SF Pro Text","PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;
+    font-size:13px;line-height:1.45;-webkit-font-smoothing:antialiased;
+  }
+  body.standalone{
+    background:
+      radial-gradient(ellipse 90% 60% at 88% 0%, rgba(56,189,248,.16), transparent 58%),
+      radial-gradient(ellipse 70% 60% at 5% 100%, rgba(99,102,241,.16), transparent 60%),
+      #0a0e18;
+    min-height:100vh;
+  }
+  @media (prefers-color-scheme: light){
+    body.standalone{
+      background:
+        radial-gradient(ellipse 90% 60% at 88% 0%, rgba(56,189,248,.14), transparent 58%),
+        radial-gradient(ellipse 70% 60% at 5% 100%, rgba(99,102,241,.10), transparent 60%),
+        #eef3fb;
+    }
+  }
+  .standalone-only{display:none}
+  body.standalone .standalone-only{display:block}
+  body.standalone .theme-switch.standalone-only{display:inline-flex}
+  /* Aemeath Dual Dark Palettes (always dark in standalone regardless of OS theme) */
+  body.standalone[data-theme="aemeath_starlight"],
+  body.standalone:not([data-theme]){
+    --card: rgba(22, 17, 34, 0.82);
+    --card2: rgba(13, 10, 22, 0.68);
+    --line: rgba(255, 196, 224, 0.18);
+    --sheen: linear-gradient(155deg, rgba(255,190,225,0.10) 0%, rgba(255,255,255,0.015) 48%, rgba(250,204,100,0.045) 100%);
+    --shadow: inset 0 1px 0 rgba(255,214,234,0.26), 0 10px 30px rgba(0,0,0,0.44);
+    --txt: #faf5ff;
+    --dim: #cbb6d4;
+    --accent: #ff6fa9;
+    --ok: #4ade80;
+    --warn: #fbbf24;
+    --err: #ff4f7e;
+    --brand: linear-gradient(135deg, #ffffff 0%, #ffb8d9 52%, #fde68a 100%);
+    --scene-active-bg: rgba(255, 111, 169, 0.18);
+    --scene-active-grad: linear-gradient(145deg, rgba(255,126,182,0.24) 0%, rgba(168,85,247,0.09) 58%, rgba(250,204,21,0.10) 100%);
+    --scene-active-bd: rgba(255, 146, 196, 0.86);
+    --scene-active-ring: rgba(255, 126, 182, 0.28);
+    background:
+      radial-gradient(ellipse 88% 58% at 90% 0%, rgba(255,111,169,.20), transparent 56%),
+      radial-gradient(ellipse 72% 55% at 6% 100%, rgba(250,204,21,.10), transparent 60%),
+      radial-gradient(ellipse 65% 50% at 15% 15%, rgba(139,92,246,.14), transparent 58%),
+      #0b0914;
+    color-scheme: dark;
+  }
+  body.standalone[data-theme="aemeath_mecha"]{
+    --card: rgba(25, 21, 26, 0.84);
+    --card2: rgba(15, 13, 17, 0.72);
+    --line: rgba(255, 214, 170, 0.18);
+    --sheen: linear-gradient(155deg, rgba(255,188,124,0.10) 0%, rgba(255,255,255,0.015) 48%, rgba(251,113,133,0.04) 100%);
+    --shadow: inset 0 1px 0 rgba(255,224,186,0.24), 0 10px 30px rgba(0,0,0,0.46);
+    --txt: #fff7ed;
+    --dim: #cbb8a8;
+    --accent: #ff8a3d;
+    --ok: #4ade80;
+    --warn: #fbbf24;
+    --err: #ff5a52;
+    --brand: linear-gradient(135deg, #fff7ed 0%, #fdba74 52%, #fda4af 100%);
+    --scene-active-bg: rgba(255, 138, 61, 0.18);
+    --scene-active-grad: linear-gradient(145deg, rgba(255,152,72,0.24) 0%, rgba(244,63,94,0.08) 62%, rgba(250,204,21,0.10) 100%);
+    --scene-active-bd: rgba(255, 168, 92, 0.86);
+    --scene-active-ring: rgba(255, 138, 61, 0.28);
+    background:
+      radial-gradient(ellipse 88% 58% at 90% 0%, rgba(255,138,61,.20), transparent 56%),
+      radial-gradient(ellipse 72% 55% at 6% 100%, rgba(244,63,94,.12), transparent 60%),
+      radial-gradient(ellipse 65% 50% at 15% 15%, rgba(251,191,36,.08), transparent 58%),
+      #0c0b0f;
+    color-scheme: dark;
+  }
+  .header-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:2px}
+  .theme-switch{
+    align-items:center;gap:3px;padding:3px;border-radius:999px;
+    background:var(--card2);border:1px solid var(--line);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.10);
+    flex:0 0 auto;margin-top:2px;
+  }
+  .theme-pill-btn{
+    display:inline-flex;align-items:center;gap:5px;border:none;background:transparent;
+    color:var(--dim);font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;
+    cursor:pointer;font-family:inherit;white-space:nowrap;
+    transition:background-color .18s, color .18s, box-shadow .18s;
+  }
+  .theme-pill-btn .swatch{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+  .theme-pill-btn.active{
+    color:var(--txt);background:rgba(255,255,255,.12);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 2px 8px rgba(0,0,0,.28);
+  }
+  body.standalone[data-theme="aemeath_starlight"] .theme-pill-btn.active{background:rgba(255,111,169,.24)}
+  body.standalone[data-theme="aemeath_mecha"] .theme-pill-btn.active{background:rgba(255,138,61,.24)}
+  .theme-pill-btn:hover{color:var(--txt)}
+  h1{font-size:20px;margin:0 0 2px;font-weight:800;letter-spacing:.2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .brand{background:var(--brand);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--dim);font-size:12px;margin-bottom:14px}
+  .badge{display:inline-block;font-size:10.5px;padding:2px 9px;border-radius:999px;font-weight:600;border:1px solid var(--line)}
+  .badge.gpu{background:rgba(48,209,88,.18);color:var(--ok)}
+  .badge.cpu{background:rgba(255,214,10,.18);color:var(--warn)}
+  .badge.err{background:rgba(255,69,58,.18);color:var(--err)}
+  .card{
+    background-color:var(--card);background-image:var(--sheen);
+    border:1px solid var(--line);border-radius:20px;padding:15px 17px;margin-bottom:13px;
+    box-shadow:var(--shadow);
+  }
+  .card h2{font-size:13px;font-weight:700;margin:0 0 10px;color:var(--txt);display:flex;align-items:center;gap:7px}
+  .card h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid rgba(128,138,158,.12)}
+  .row:last-child{border-bottom:none}
+  .row label{color:var(--dim);flex:1;font-weight:500}
+  input[type=text],input[type=number],select{
+    background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);
+    padding:6px 10px;font-size:12.5px;min-width:185px;text-align:right;outline:none;
+    backdrop-filter:blur(12px);
+  }
+  input[type=text].left,select{text-align:left}
+  input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(10,132,255,.22)}
+  input[type=range]{width:180px;accent-color:var(--accent)}
+  /* Apple-style toggle switch */
+  .switch{position:relative;width:44px;height:26px;flex:0 0 auto}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{position:absolute;inset:0;background:rgba(128,138,158,.30);border-radius:13px;transition:.2s cubic-bezier(.22,1,.36,1);cursor:pointer}
+  .slider:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,.22);transition:.2s cubic-bezier(.22,1,.36,1)}
+  .switch input:checked + .slider{background:var(--ok)}
+  .switch input:checked + .slider:before{transform:translateX(18px)}
+  .btn{
+    background:var(--accent);color:#fff;border:none;border-radius:999px;padding:6px 12px;
+    font-size:12px;font-weight:600;cursor:pointer;transition:.16s cubic-bezier(.22,1,.36,1);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.32), 0 4px 12px rgba(10,132,255,.28);
+    white-space:nowrap;
+  }
+  .btn:hover{filter:brightness(1.08)}
+  .btn:active{transform:scale(.96)}
+  .btn.ghost{background:var(--card2);border:1px solid var(--line);color:var(--txt);box-shadow:inset 0 1px 0 rgba(255,255,255,.20)}
+  .status-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}
+  .stat{display:flex;align-items:center;gap:8px;font-size:12.5px}
+  .stat .k{color:var(--dim);min-width:66px}
+  .led{width:9px;height:9px;border-radius:50%;background:rgba(128,138,158,.45);flex:0 0 auto}
+  .led.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .led.rec{background:var(--err);box-shadow:0 0 8px var(--err)}
+  .led.load{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+  .meter{height:7px;background:rgba(128,138,158,.20);border-radius:999px;overflow:hidden;margin-top:10px}
+  .meter .fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--ok),var(--accent),var(--err));transition:width .08s linear}
+  .last-box{
+    margin-top:10px;background:var(--card2);border:1px solid var(--line);border-radius:12px;
+    padding:9px 11px;font-size:12.5px;min-height:38px;color:var(--txt);word-break:break-all;
+  }
+  .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .cap{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:12px;font-weight:700}
+  .cap.rec{animation:pulse 1s infinite;border-color:var(--accent);color:var(--accent)}
+  @keyframes pulse{50%{opacity:.55}}
+  .hint{color:var(--dim);font-size:11.5px;margin-top:6px;line-height:1.5}
+  .footer{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:8px}
+  #msg{font-size:12px;margin-right:auto;font-weight:500}
+  /* One-click Scene Preset 2x2 iOS 26 Liquid Glass Cards */
+  .scene-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:2px}
+  .scene-btn{
+    position:relative;text-align:left;cursor:pointer;color:var(--txt);
+    background-color:rgba(12,18,30,.58);
+    background-image:linear-gradient(155deg,rgba(255,255,255,.09) 0%,rgba(255,255,255,.01) 55%,rgba(255,255,255,.04) 100%);
+    border:1px solid var(--line);border-radius:16px;padding:11px 12px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 4px 14px rgba(0,0,0,.22);
+    transition:transform .16s cubic-bezier(.22,1,.36,1), border-color .18s, background-color .18s, box-shadow .18s;
+    font-family:inherit;
+  }
+  .scene-btn:hover{
+    border-color:rgba(10,132,255,.55);
+    background-color:rgba(18,28,48,.74);
+  }
+  .scene-btn:active{transform:scale(.97)}
+  .scene-btn.active{
+    border-color:var(--scene-active-bd, rgba(56,189,248,.88));
+    background-color:var(--scene-active-bg, rgba(10,132,255,.22));
+    background-image:var(--scene-active-grad, linear-gradient(145deg,rgba(56,189,248,.22) 0%,rgba(10,132,255,.08) 60%,rgba(99,102,241,.14) 100%));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.40), 0 0 0 1px var(--scene-active-ring, rgba(56,189,248,.32)), 0 6px 20px rgba(0,0,0,.28);
+  }
+  .scene-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}
+  .scene-title{font-size:13.5px;font-weight:700;color:var(--txt);letter-spacing:.1px}
+  .scene-cur{
+    display:none;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;
+    background:rgba(48,209,88,.22);color:var(--ok);border:1px solid rgba(48,209,88,.45);
+    white-space:nowrap;
+  }
+  .scene-btn.active .scene-cur{display:inline-block}
+  .scene-desc{font-size:11.2px;color:var(--dim);line-height:1.35}
+  .scene-meta{font-size:10.5px;color:var(--dim);opacity:.82;margin-top:4px;font-weight:500}
+  .scene-state-pill{
+    margin-left:auto;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;
+    background:var(--card2);border:1px solid var(--line);color:var(--dim);
+  }
+  @media (prefers-color-scheme: light){
+    .scene-btn{
+      background-color:rgba(255,255,255,.68);
+      background-image:linear-gradient(155deg,rgba(255,255,255,.86) 0%,rgba(255,255,255,.28) 55%,rgba(255,255,255,.52) 100%);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.95), 0 0 0 1px rgba(15,23,42,.05), 0 4px 12px rgba(15,23,42,.06);
+    }
+    .scene-btn:hover{
+      border-color:rgba(0,122,255,.45);
+      background-color:rgba(255,255,255,.88);
+    }
+    .scene-btn.active{
+      border-color:rgba(0,122,255,.78);
+      background-color:rgba(0,122,255,.12);
+      background-image:linear-gradient(145deg,rgba(255,255,255,.82) 0%,rgba(0,122,255,.08) 100%);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.96), 0 0 0 1px rgba(0,122,255,.24), 0 6px 18px rgba(0,122,255,.16);
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="header-row">
+    <h1><span class="brand">AuraMic</span> <span id="verTitle">灵声语音 v1.2.1</span> <span class="badge gpu" id="provBadge">GPU 初始化中</span></h1>
+    <div class="theme-switch standalone-only" role="group" aria-label="爱弥斯双暗色主题">
+      <button type="button" class="theme-pill-btn" data-theme="aemeath_starlight"><span class="swatch" style="background:linear-gradient(135deg,#ff7eb6,#fde68a)"></span>星辉夜樱</button>
+      <button type="button" class="theme-pill-btn" data-theme="aemeath_mecha"><span class="swatch" style="background:linear-gradient(135deg,#ff8a3d,#fda4af)"></span>隧者兵装</button>
+    </div>
+  </div>
+  <div class="sub" id="subTitle">iOS 26 液态玻璃 · 浅色/深色自动适配 · Fun-ASR-Nano + SenseVoice 双引擎 · 简体中文锁定</div>
+
+  <div class="card standalone-only" id="sceneCard">
+    <h2><span class="dot" style="background:var(--accent)"></span>一键场景模式<span class="scene-state-pill" id="sceneStatePill">日常安静</span></h2>
+    <div class="scene-grid">
+      <button type="button" class="scene-btn" data-preset="music_focus" id="presetMusic">
+        <div class="scene-top"><span class="scene-title">音乐专注</span><span class="scene-cur">当前</span></div>
+        <div class="scene-desc">Broadcast 强降噪 · 高精度中文</div>
+        <div class="scene-meta">Fun-ASR-Nano · CUDA · VAD 0.55</div>
+      </button>
+      <button type="button" class="scene-btn" data-preset="quiet_daily" id="presetQuiet">
+        <div class="scene-top"><span class="scene-title">日常安静</span><span class="scene-cur">当前</span></div>
+        <div class="scene-desc">默认麦克风直采 · 零额外占用</div>
+        <div class="scene-meta">Fun-ASR-Nano · CUDA · VAD 0.42</div>
+      </button>
+      <button type="button" class="scene-btn" data-preset="fast_low_gpu" id="presetFast">
+        <div class="scene-top"><span class="scene-title">极速低占</span><span class="scene-cur">当前</span></div>
+        <div class="scene-desc">游戏/重负载 · 低显存毫秒响应</div>
+        <div class="scene-meta">SenseVoice · CUDA · VAD 0.45</div>
+      </button>
+      <button type="button" class="scene-btn" data-preset="zero_gpu" id="presetZero">
+        <div class="scene-top"><span class="scene-title">零显卡模式</span><span class="scene-cur">当前</span></div>
+        <div class="scene-desc">完全释放 RTX 4070 · 纯 CPU 兜底</div>
+        <div class="scene-meta">SenseVoice · CPU · VAD 0.45</div>
+      </button>
+    </div>
+    <div class="hint">切换「音乐专注 / 日常安静」复用同款模型，秒切不重载；手动修改设备、模型或参数后将标记为自定义。</div>
+  </div>
+
+  <div class="card standalone-only" id="micCard">
+    <h2><span class="dot" style="background:var(--warn)"></span>输入麦克风与启动项</h2>
+    <div class="row">
+      <label>输入设备（按需开启，平时 0 占用）</label>
+      <div style="display:flex;gap:6px;align-items:center">
+        <select id="cfgMicDevice" style="min-width:240px"></select>
+        <button class="btn ghost" id="btnRefreshMic" title="刷新设备列表">刷新</button>
+      </div>
+    </div>
+    <div class="row">
+      <label>切到「音乐专注」自动启动 NVIDIA Broadcast</label>
+      <span class="switch"><input type="checkbox" id="cfgAutoBroadcast"><span class="slider"></span></span>
+    </div>
+    <div class="row">
+      <label>开机自动启动</label>
+      <span class="switch"><input type="checkbox" id="cfgAutostart"><span class="slider"></span></span>
+    </div>
+    <div class="hint">可随时切换系统默认裸麦（零额外占用）或 NVIDIA Broadcast（AI 强力降噪）；关闭开机自启后，切入「音乐专注」会按需在后台静默拉起 Broadcast。</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="dot" style="background:var(--ok)"></span>实时状态</h2>
+    <div class="status-grid">
+      <div class="stat"><span class="k">模型状态</span><span class="led load" id="ledModel"></span><span id="txtModel">加载中...</span></div>
+      <div class="stat"><span class="k">录音状态</span><span class="led" id="ledRec"></span><span id="txtRec">待命</span></div>
+      <div class="stat"><span class="k">采样率</span><span id="txtSr">—</span></div>
+      <div class="stat"><span class="k">上次耗时</span><span id="txtLat">—</span></div>
+      <div class="stat"><span class="k">音频流</span><span class="led" id="ledStream"></span><span id="txtStream">未连接</span></div>
+      <div class="stat"><span class="k">累计上屏</span><span id="txtCount">0 段</span></div>
+    </div>
+    <div class="meter"><div class="fill" id="meterFill"></div></div>
+    <div class="last-box" id="lastText">等待语音识别结果…</div>
+    <div class="hint" id="errBox" style="color:var(--err);display:none"></div>
+    <div class="actions">
+      <button class="btn" id="btnToggle">开始 / 停止</button>
+      <button class="btn ghost" id="btnShowFloat">显示悬浮窗</button>
+      <button class="btn ghost" id="btnResetPos">重置位置</button>
+      <button class="btn ghost" id="btnReloadModel">重载模型</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="dot" style="background:var(--warn)"></span>识别引擎与中英优化</h2>
+    <div class="row">
+      <label>识别模型</label>
+      <select id="cfgModelEngine">
+        <option value="funasr_nano">Fun-ASR-Nano (Qwen3 底座 · 高精度抗口音)</option>
+        <option value="sense_voice">SenseVoice (极速低占用版)</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>识别语言</label>
+      <select id="cfgLanguage">
+        <option value="zh">简体中文锁定 (推荐)</option>
+        <option value="auto">自动检测 (中/英/日/韩/粤)</option>
+        <option value="en">英文</option>
+        <option value="yue">粤语</option>
+        <option value="ja">日语</option>
+        <option value="ko">韩语</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>强制输出简体中文</label>
+      <span class="switch"><input type="checkbox" id="cfgForceSimplified"><span class="slider"></span></span>
+    </div>
+    <div class="row">
+      <label>自定义热词 (逗号分隔)</label>
+      <input type="text" class="left" id="cfgHotwords" placeholder="Gemini,Claude,ChatGPT,DeepSeek">
+    </div>
+    <div class="row">
+      <label>智能标点与数字 (ITN)</label>
+      <span class="switch"><input type="checkbox" id="cfgUseItn"><span class="slider"></span></span>
+    </div>
+    <div class="row">
+      <label>推理设备</label>
+      <select id="cfgProvider">
+        <option value="cuda">RTX GPU (CUDA 加速)</option>
+        <option value="cpu">CPU 模式 (0 GPU 占用)</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>VAD 灵敏度阈值</label>
+      <input type="number" id="cfgVadThr" min="0.1" max="0.9" step="0.05">
+    </div>
+    <div class="row">
+      <label>停顿自动分段 (ms)</label>
+      <input type="number" id="cfgSilenceMs" min="200" max="3000" step="50">
+    </div>
+    <div class="row">
+      <label>单段最长时长 (秒)</label>
+      <input type="number" id="cfgMaxSpeechSec" min="5" max="30" step="1">
+    </div>
+    <div class="hint">已预置常见英文/AI 热词（Gemini、Claude、ChatGPT、DeepSeek 等），且中文模式严格过滤日语假名与韩文残留。</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="dot"></span>快捷键与悬浮窗</h2>
+    <div class="row">
+      <label>全局快捷键</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="cap" id="hotkeyCap">F8</span>
+        <button class="btn ghost" id="btnCapture">录制</button>
+      </div>
+    </div>
+    <div class="row">
+      <label>启用插件</label>
+      <span class="switch"><input type="checkbox" id="cfgEnabled"><span class="slider"></span></span>
+    </div>
+    <div class="row">
+      <label>触发模式</label>
+      <select id="cfgTriggerMode">
+        <option value="toggle">点击 / 按键切换（长段推荐）</option>
+        <option value="push_to_talk">按住说话（松开上屏）</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>文字上屏方式</label>
+      <select id="cfgInjectMode">
+        <option value="clipboard">剪贴板粘贴（通用最稳）</option>
+        <option value="unicode">Unicode 逐字输入</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>粘贴后恢复原剪贴板</label>
+      <span class="switch"><input type="checkbox" id="cfgRestoreClip"><span class="slider"></span></span>
+    </div>
+    <div class="row">
+      <label>显示桌面悬浮窗</label>
+      <span class="switch"><input type="checkbox" id="cfgShowFloat"><span class="slider"></span></span>
+    </div>
+    <div class="row">
+      <label>悬浮窗玻璃浓度 (<span id="lblOp">94</span>%)</label>
+      <input type="range" id="cfgOpacity" min="40" max="100" step="2">
+    </div>
+    <div class="row">
+      <label>启停提示音</label>
+      <span class="switch"><input type="checkbox" id="cfgSound"><span class="slider"></span></span>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span id="msg"></span>
+    <button class="btn" id="btnSave">保存并立即生效</button>
+  </div>
+
+<script>
+(function(){
+  "use strict";
+  var DEFAULT_HOTWORDS = "Gemini,Claude,ChatGPT,GPT,DeepSeek,OpenAI,GitHub,Python,CUDA,GPU,CPU,API,AuraMic";
+  var IS_STANDALONE = !!window.__AURAMIC_TOKEN;
+  if(IS_STANDALONE){
+    document.body.classList.add("standalone");
+    document.body.dataset.theme = "aemeath_starlight";
+    document.title = "AuraMic · 爱弥斯灵声 v2.2";
+  }
+
+  var reqId = 0, pending = {};
+  function call(api, args){
+    return new Promise(function(resolve, reject){
+      var id = ++reqId;
+      pending[id] = {resolve:resolve, reject:reject};
+      parent.postMessage({__auramic_host:1, id:id, api:api, args:args||{}}, '*');
+      setTimeout(function(){
+        if(pending[id]){ delete pending[id]; reject(new Error('timeout: '+api)); }
+      }, 8000);
+    });
+  }
+  window.addEventListener('message', function(e){
+    var d = e.data;
+    if(!d || d.__auramic_host !== 1 || !d.id) return;
+    var p = pending[d.id];
+    if(!p) return;
+    delete pending[d.id];
+    if(d.ok) p.resolve(d.value); else p.reject(new Error(d.error||'error'));
+  });
+
+  function apiFetch(path, method, body){
+    var opts = {
+      method: method || "GET",
+      headers: { "X-AuraMic-Token": window.__AURAMIC_TOKEN }
+    };
+    if(body !== undefined){
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(path, opts).then(function(r){
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  function $(id){ return document.getElementById(id); }
+  function showMsg(t, err){ $("msg").textContent = t; $("msg").style.color = err ? "var(--err)" : "var(--ok)"; }
+  function num(v, d){ var n = parseFloat(v); return isNaN(n) ? d : n; }
+
+  if(IS_STANDALONE && $("verTitle")){
+    $("verTitle").textContent = "爱弥斯灵声 v2.2";
+    if($("subTitle")) $("subTitle").textContent = "Aemeath Edition · 星辉夜樱 / 隧者兵装 双暗色主题 · Fun-ASR-Nano + SenseVoice";
+  }
+
+  var THEME_LABELS = {
+    aemeath_starlight: "星辉夜樱",
+    aemeath_mecha: "隧者兵装"
+  };
+
+  function syncTheme(themeId){
+    if(!IS_STANDALONE) return;
+    var key = (themeId === "aemeath_mecha") ? "aemeath_mecha" : "aemeath_starlight";
+    document.body.dataset.theme = key;
+    var btns = document.querySelectorAll(".theme-pill-btn");
+    for(var i = 0; i < btns.length; i++){
+      if(btns[i].getAttribute("data-theme") === key) btns[i].classList.add("active");
+      else btns[i].classList.remove("active");
+    }
+  }
+
+  var SCENE_LABELS = {
+    music_focus: "音乐专注",
+    quiet_daily: "日常安静",
+    fast_low_gpu: "极速低占",
+    zero_gpu: "零显卡模式",
+    custom: "自定义"
+  };
+
+  function syncSceneCards(preset){
+    if(!IS_STANDALONE) return;
+    var key = preset || "custom";
+    var btns = document.querySelectorAll(".scene-btn");
+    for(var i = 0; i < btns.length; i++){
+      var b = btns[i];
+      if(b.getAttribute("data-preset") === key) b.classList.add("active");
+      else b.classList.remove("active");
+    }
+    var pill = $("sceneStatePill");
+    if(pill) pill.textContent = SCENE_LABELS[key] || "自定义";
+  }
+
+  var cfg = { hotkey: "f8", hotwords: DEFAULT_HOTWORDS, micDeviceId: "default", micDeviceName: "系统默认", scenePreset: "quiet_daily", themePreset: "aemeath_starlight", autoLaunchBroadcast: true };
+  var saveKeys = [
+    "enabled","hotkey","modelEngine","triggerMode","injectMode","restoreClipboard",
+    "provider","language","forceSimplified","useItn","hotwords",
+    "vadThreshold","silenceMs","maxSpeechSec",
+    "showFloat","floatOpacity","soundFeedback"
+  ];
+
+  function populateDevices(list){
+    if(!IS_STANDALONE) return;
+    var sel = $("cfgMicDevice");
+    if(!sel) return;
+    var curId = cfg.micDeviceId || "default";
+    sel.innerHTML = "";
+    var o0 = document.createElement("option");
+    o0.value = "default";
+    o0.textContent = "跟随系统默认麦克风";
+    sel.appendChild(o0);
+    (list || []).forEach(function(d){
+      var o = document.createElement("option");
+      o.value = d.id;
+      o.textContent = d.name + (d.isDefault ? " (默认)" : "");
+      o.dataset.name = d.name;
+      sel.appendChild(o);
+    });
+    sel.value = curId;
+    if(sel.value !== curId) sel.value = "default";
+  }
+
+  function applyUi(){
+    $("cfgEnabled").checked = cfg.enabled !== false;
+    $("hotkeyCap").textContent = (cfg.hotkey || "f8").toUpperCase();
+    $("cfgModelEngine").value = cfg.modelEngine || "funasr_nano";
+    $("cfgTriggerMode").value = cfg.triggerMode || "toggle";
+    $("cfgInjectMode").value = cfg.injectMode || "clipboard";
+    $("cfgRestoreClip").checked = cfg.restoreClipboard !== false;
+    $("cfgProvider").value = cfg.provider || "cuda";
+    $("cfgLanguage").value = cfg.language || "zh";
+    $("cfgForceSimplified").checked = cfg.forceSimplified !== false;
+    $("cfgUseItn").checked = cfg.useItn !== false;
+    $("cfgHotwords").value = (typeof cfg.hotwords === "string") ? cfg.hotwords : DEFAULT_HOTWORDS;
+    $("cfgVadThr").value = num(cfg.vadThreshold, 0.45);
+    $("cfgSilenceMs").value = num(cfg.silenceMs, 1000);
+    $("cfgMaxSpeechSec").value = num(cfg.maxSpeechSec, 15);
+    $("cfgShowFloat").checked = cfg.showFloat !== false;
+    var op = num(cfg.floatOpacity, 94);
+    $("cfgOpacity").value = op;
+    $("lblOp").textContent = op;
+    $("cfgSound").checked = cfg.soundFeedback !== false;
+    if(IS_STANDALONE){
+      $("cfgAutostart").checked = !!cfg.autostart;
+      if($("cfgAutoBroadcast")) $("cfgAutoBroadcast").checked = cfg.autoLaunchBroadcast !== false;
+      if(Array.isArray(cfg.devices)) populateDevices(cfg.devices);
+      syncSceneCards(cfg.scenePreset);
+      syncTheme(cfg.themePreset);
+    }
+  }
+
+  async function loadConfig(){
+    try{
+      var v = IS_STANDALONE ? await apiFetch("/api/config") : await call("get_config");
+      if(v && typeof v === "object") cfg = v;
+    }catch(e){}
+    applyUi();
+  }
+
+  async function saveConfig(){
+    var next = {
+      enabled: $("cfgEnabled").checked,
+      hotkey: cfg.hotkey || "f8",
+      modelEngine: $("cfgModelEngine").value,
+      triggerMode: $("cfgTriggerMode").value,
+      injectMode: $("cfgInjectMode").value,
+      restoreClipboard: $("cfgRestoreClip").checked,
+      provider: $("cfgProvider").value,
+      language: $("cfgLanguage").value,
+      forceSimplified: $("cfgForceSimplified").checked,
+      useItn: $("cfgUseItn").checked,
+      hotwords: ($("cfgHotwords").value || "").trim(),
+      vadThreshold: num($("cfgVadThr").value, 0.45),
+      silenceMs: Math.round(num($("cfgSilenceMs").value, 1000)),
+      maxSpeechSec: Math.round(num($("cfgMaxSpeechSec").value, 15)),
+      showFloat: $("cfgShowFloat").checked,
+      floatOpacity: Math.round(num($("cfgOpacity").value, 94)),
+      soundFeedback: $("cfgSound").checked
+    };
+    if(IS_STANDALONE){
+      var sel = $("cfgMicDevice");
+      var opt = sel && sel.options[sel.selectedIndex];
+      next.micDeviceId = sel ? sel.value : "default";
+      next.micDeviceName = (opt && opt.dataset && opt.dataset.name) ? opt.dataset.name : "系统默认";
+      next.autostart = $("cfgAutostart").checked;
+      next.autoLaunchBroadcast = $("cfgAutoBroadcast") ? $("cfgAutoBroadcast").checked : true;
+      next.themePreset = cfg.themePreset || "aemeath_starlight";
+      next.scenePreset = "custom";
+      try{
+        var updated = await apiFetch("/api/config", "POST", next);
+        cfg = updated || next;
+        applyUi();
+        showMsg("已保存并立即生效");
+      }catch(e){
+        showMsg("保存失败: "+e.message, true);
+      }
+      return;
+    }
+    try{
+      for(var i=0;i<saveKeys.length;i++){
+        var k = saveKeys[i];
+        await call("set_config", {key:k, value:next[k]});
+      }
+      await call("trigger", {action:"apply"});
+      cfg = next;
+      applyUi();
+      showMsg("已保存并生效");
+    }catch(e){
+      showMsg("保存失败: "+e.message, true);
+    }
+  }
+
+  var capturing = false, capSet = {};
+  var MOD_ORDER = {lctrl:0,rctrl:1,ctrl:2,lalt:3,ralt:4,alt:5,lshift:6,rshift:7,shift:8,lwin:9,rwin:10,win:11};
+  function keyNameFromEvent(e){
+    var c = e.code || "";
+    if(c === "ControlLeft") return "lctrl";
+    if(c === "ControlRight") return "rctrl";
+    if(c === "AltLeft") return "lalt";
+    if(c === "AltRight") return "ralt";
+    if(c === "ShiftLeft") return "lshift";
+    if(c === "ShiftRight") return "rshift";
+    if(c === "MetaLeft") return "lwin";
+    if(c === "MetaRight") return "rwin";
+    if(/^F\d+$/.test(c)) return c.toLowerCase();
+    if(/^Key[A-Z]$/.test(c)) return c.slice(3).toLowerCase();
+    if(/^Digit\d$/.test(c)) return c.slice(5);
+    var map = {
+      Space:"space", Tab:"tab", Enter:"enter", Escape:"esc", Insert:"insert",
+      Pause:"pause", Backquote:"backquote", Minus:"minus", Equal:"equal",
+      BracketLeft:"bracketleft", BracketRight:"bracketright", Backslash:"backslash",
+      Semicolon:"semicolon", Quote:"quote", Comma:"comma", Period:"period", Slash:"slash"
+    };
+    return map[c] || null;
+  }
+  function finishCapture(){
+    capturing = false;
+    $("btnCapture").textContent = "录制";
+    $("hotkeyCap").classList.remove("rec");
+    var names = Object.keys(capSet);
+    names.sort(function(a,b){
+      var oa = MOD_ORDER[a], ob = MOD_ORDER[b];
+      if(oa != null && ob != null) return oa - ob;
+      if(oa != null) return -1;
+      if(ob != null) return 1;
+      return a < b ? -1 : 1;
+    });
+    if(names.length){
+      cfg.hotkey = names.join("+");
+      $("hotkeyCap").textContent = cfg.hotkey.toUpperCase();
+      showMsg("已录入 " + cfg.hotkey.toUpperCase() + "，请点「保存并立即生效」");
+    } else {
+      $("hotkeyCap").textContent = (cfg.hotkey || "f8").toUpperCase();
+    }
+  }
+  $("btnCapture").addEventListener("click", function(){
+    if(capturing){ finishCapture(); return; }
+    capturing = true; capSet = {};
+    $("btnCapture").textContent = "按快捷键…";
+    $("hotkeyCap").classList.add("rec");
+    $("hotkeyCap").textContent = "等待按键/侧键…";
+  });
+  window.addEventListener("keydown", function(e){
+    if(!capturing) return;
+    e.preventDefault(); e.stopPropagation();
+    var n = keyNameFromEvent(e);
+    if(n){ capSet[n] = true; $("hotkeyCap").textContent = Object.keys(capSet).join("+").toUpperCase(); }
+  }, true);
+  window.addEventListener("keyup", function(e){
+    if(!capturing) return;
+    e.preventDefault(); e.stopPropagation();
+    finishCapture();
+  }, true);
+  window.addEventListener("mousedown", function(e){
+    if(!capturing) return;
+    if(e.button === 3 || e.button === 4){
+      e.preventDefault(); e.stopPropagation();
+      capSet[e.button === 3 ? "mouse4" : "mouse5"] = true;
+      finishCapture();
+    }
+  }, true);
+
+  async function pollState(){
+    try{
+      var v = IS_STANDALONE ? await apiFetch("/api/config") : await call("get_config");
+      var p = (v && v.lastProbe) || {};
+      var ready = !!p.modelReady;
+      var prov = (p.activeProvider || "").toLowerCase();
+      var eng = (p.modelEngine === "sense_voice") ? "SenseVoice" : "Fun-ASR-Nano";
+      var badge = $("provBadge");
+      if(prov === "cuda"){ badge.textContent = "CUDA · " + eng; badge.className = "badge gpu"; }
+      else if(prov === "cpu"){ badge.textContent = "CPU · " + eng; badge.className = "badge cpu"; }
+      else if(p.state === "error"){ badge.textContent = "模型错误"; badge.className = "badge err"; }
+      else { badge.textContent = "加载中…"; badge.className = "badge cpu"; }
+
+      $("ledModel").className = "led" + (ready ? " on" : (p.state === "error" ? " rec" : " load"));
+      $("txtModel").textContent = ready ? (eng + " (" + (prov || "?").toUpperCase() + ")") : (p.state === "error" ? "加载失败" : "加载中...");
+      $("ledRec").className = "led" + (p.recording ? " rec" : "");
+      $("txtRec").textContent = p.recording ? "正在聆听" : (p.state === "recognizing" ? "识别上屏中" : "待命");
+      $("ledStream").className = "led" + (p.streaming ? " on" : "");
+      $("txtStream").textContent = p.streaming ? (p.activeMic ? ("采集中 · " + p.activeMic) : "已连接") : (IS_STANDALONE ? "待命（0 占用）" : "未连接");
+      $("txtSr").textContent = p.sampleRate ? (p.sampleRate + " Hz") : "—";
+      $("txtLat").textContent = p.lastLatencyMs ? (p.lastLatencyMs + " ms") : "—";
+      $("txtCount").textContent = (p.totalInjected || 0) + " 段";
+      var lvl = Math.min(100, Math.round((p.level || 0) * 260));
+      $("meterFill").style.width = lvl + "%";
+      if(p.lastText){ $("lastText").textContent = p.lastText; }
+      if(p.error){ $("errBox").style.display = "block"; $("errBox").textContent = p.error; }
+      else { $("errBox").style.display = "none"; }
+      if(IS_STANDALONE && v && v.scenePreset && v.scenePreset !== cfg.scenePreset){
+        cfg.scenePreset = v.scenePreset;
+        syncSceneCards(cfg.scenePreset);
+      }
+      if(IS_STANDALONE && v && v.themePreset && v.themePreset !== cfg.themePreset){
+        cfg.themePreset = v.themePreset;
+        syncTheme(cfg.themePreset);
+      }
+    }catch(e){}
+  }
+
+  function doAction(action){
+    if(IS_STANDALONE) return apiFetch("/api/action", "POST", {action:action});
+    return call("trigger", {action:action});
+  }
+
+  $("cfgOpacity").addEventListener("input", function(){ $("lblOp").textContent = this.value; });
+  $("btnSave").addEventListener("click", saveConfig);
+  $("btnToggle").addEventListener("click", function(){ doAction("toggle").catch(function(){}); });
+  $("btnShowFloat").addEventListener("click", function(){ doAction("show_float").catch(function(){}); });
+  $("btnResetPos").addEventListener("click", function(){ doAction("reset_pos").catch(function(){}); });
+  $("btnReloadModel").addEventListener("click", function(){ doAction("reload_model").catch(function(){}); showMsg("已请求重载模型"); });
+  if($("btnRefreshMic")){
+    $("btnRefreshMic").addEventListener("click", function(){
+      apiFetch("/api/config").then(function(v){
+        if(v && Array.isArray(v.devices)){ populateDevices(v.devices); showMsg("已刷新麦克风列表"); }
+      }).catch(function(){});
+    });
+  }
+  if(IS_STANDALONE){
+    var themeBtns = document.querySelectorAll(".theme-pill-btn");
+    for(var ti = 0; ti < themeBtns.length; ti++){
+      (function(btn){
+        btn.addEventListener("click", function(){
+          var tid = btn.getAttribute("data-theme");
+          if(!tid) return;
+          apiFetch("/api/action", "POST", {action:"theme", theme:tid}).then(function(updated){
+            if(updated && typeof updated === "object") cfg = updated;
+            syncTheme(cfg.themePreset || tid);
+            showMsg("已切换配色「" + (THEME_LABELS[tid] || tid) + "」");
+          }).catch(function(e){
+            showMsg("切换配色失败: " + e.message, true);
+          });
+        });
+      })(themeBtns[ti]);
+    }
+    var sceneBtns = document.querySelectorAll(".scene-btn");
+    for(var si = 0; si < sceneBtns.length; si++){
+      (function(btn){
+        btn.addEventListener("click", function(){
+          var id = btn.getAttribute("data-preset");
+          if(!id) return;
+          apiFetch("/api/action", "POST", {action:"preset", preset:id}).then(function(updated){
+            if(updated && typeof updated === "object") cfg = updated;
+            applyUi();
+            pollState();
+            showMsg("已切换至「" + (SCENE_LABELS[id] || id) + "」");
+          }).catch(function(e){
+            showMsg("切换场景失败: " + e.message, true);
+          });
+        });
+      })(sceneBtns[si]);
+    }
+  }
+
+  loadConfig();
+  setInterval(pollState, 350);
+})();
+</script>
+</body>
+</html>

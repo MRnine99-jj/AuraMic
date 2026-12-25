@@ -1,0 +1,13 @@
+dist/
+libs/
+models/
+edge-ui-profile/
+*.exe
+*.dll
+*.lib
+*.pdb
+*.onnx
+*.log
+auramic_config.json
+.DS_Store
+Thumbs.db
