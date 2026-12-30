@@ -21,10 +21,10 @@ extern "C" {
 
 #define VF_PLUGIN_ID      "local.voicefloat"
 #define VF_PLUGIN_VERSION "1.2.1"
-#define VF_APP_VERSION    "2.2.0"
+#define VF_APP_VERSION    "2.5.0"
 
-/* SPSC ring buffer capacity (floats, power of 2): 512K ~= 10.9s at 48kHz */
-#define VF_RING_CAP  (1u << 19)
+/* SPSC ring buffer capacity (floats, power of 2): 2M ~= 43.7s at 48kHz */
+#define VF_RING_CAP  (1u << 21)
 #define VF_RING_MASK (VF_RING_CAP - 1u)
 
 typedef enum vf_state {
@@ -61,6 +61,19 @@ typedef struct vf_config {
     char  scene_preset[32];     /* "music_focus" | "quiet_daily" | "fast_low_gpu" | "zero_gpu" | "custom" */
     char  theme_preset[32];     /* "aemeath_starlight" | "aemeath_mecha" */
     int   auto_launch_broadcast;/* auto-launch NVIDIA Broadcast silently on music_focus */
+    int   idle_unload_min;      /* 0 = never unload, else auto-unload ASR after N idle minutes */
+    int   clean_oral;           /* local 0-latency oral filler & stutter cleaner */
+    int   llm_polish;           /* optional domestic direct-connect LLM polish */
+    char  llm_preset[24];       /* "zhipu" | "aliyun" | "siliconflow" | "deepseek" | "custom" */
+    char  llm_profile_id[64];   /* active saved profile ID */
+    char  llm_endpoint[256];    /* OpenAI-compatible chat/completions URL */
+    char  llm_model[64];        /* model ID e.g. glm-4.7-flash, qwen-turbo */
+    char  llm_api_key[256];     /* API bearer key (never logged) */
+    char  llm_style[24];        /* "polish" | "light" | "concise" */
+    int   llm_disable_thinking; /* send thinking disabled when supported for low latency */
+    int   llm_timeout_ms;       /* receive timeout in ms (1000..8000) */
+    int   auto_stop_min;        /* 0=off, auto-stop recording after N min without speech */
+    int   log_text;             /* 1=log recognized text, 0=log only length */
 } vf_config_t;
 
 typedef struct vf_mic_device {
@@ -120,7 +133,17 @@ int  asr_start(void);
 void asr_stop(void);
 void asr_wake(void);
 void asr_request_reload(void);
+void asr_request_unload(void);
 void asr_notify_config_changed(int need_model_reload, int need_vad_reload);
+
+/* Module: llm_polish.c (standalone WinHTTP domestic direct-connect polish) */
+int  llm_polish_text(const vf_config_t *cfg, const char *in_u8,
+                     char *out_u8, size_t out_cap,
+                     int *out_ms, char *err_u8, size_t err_cap);
+int  llm_fetch_models(const char *endpoint_u8, const char *api_key_u8,
+                      char *out_json_array, size_t out_cap,
+                      int *out_ms, char *err_u8, size_t err_cap);
+void llm_polish_shutdown(void);
 
 /* Module: inject.c */
 void inject_reset_spacing(void);
@@ -173,6 +196,11 @@ void settings_http_stop(void);
 void settings_http_open_ui(void);
 int  settings_http_get_port(void);
 void settings_http_get_token(char *out, size_t cap);
+
+/* Module: secure_store.c (standalone Windows DPAPI secret storage) */
+int   vf_secret_protect(const char *plain, char *out, size_t cap);
+int   vf_secret_unprotect(const char *stored, char *out, size_t cap);
+char *vf_secret_transform_json_keys(const char *json, int protect);
 
 #ifdef __cplusplus
 }

@@ -56,6 +56,17 @@ static HANDLE      g_wake_ev = NULL;
 static _Atomic int g_shutdown = 0;
 static _Atomic int g_reload_model = 0;
 static _Atomic int g_reload_vad = 0;
+static _Atomic int g_unload_model = 0;
+static ULONGLONG   g_last_speech_ms = 0;
+
+static int count_utf8_chars(const char *s) {
+    int n = 0;
+    if (!s) return 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        if ((*p & 0xC0) != 0x80) n++;
+    }
+    return n;
+}
 
 /* ── Timing & file helpers ─────────────────────────────────────────────────── */
 static double now_ms(void) {
@@ -391,6 +402,205 @@ static void trim_repetition_loop_w(wchar_t *s) {
     }
 }
 
+/* ── Local 0-latency oral filler & stutter cleaner (<1ms, pure UTF-16) ─────── */
+static int is_stutter_char_w(wchar_t c) {
+    static const wchar_t *STUTTER = L"我你他她它这那就但所因然而的了在有会把被跟和与也都更最再又却虽";
+    return wcschr(STUTTER, c) != NULL;
+}
+
+static int is_laughter_char_w(wchar_t c) {
+    return (c == L'哈' || c == L'嘿' || c == L'呵' || c == L'嘻');
+}
+
+static int is_clause_sep_w(wchar_t c) {
+    return (c == L'，' || c == L'。' || c == L'！' || c == L'？' || c == L'；' ||
+            c == L','  || c == L'.'  || c == L'!'  || c == L'?'  || c == L';');
+}
+
+static int is_soft_sep_w(wchar_t c) {
+    return (c == L'，' || c == L'、' || c == L',' || c == L' ' || c == L'\t');
+}
+
+static int is_cjk_char_w(wchar_t c) {
+    return (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF);
+}
+
+static int has_content_w(const wchar_t *s) {
+    for (size_t i = 0; s[i]; i++) {
+        if (is_cjk_or_alnum(s[i])) return 1;
+    }
+    return 0;
+}
+
+static void clean_oral_text_w(wchar_t *s) {
+    if (!s || !*s) return;
+    size_t orig_len = wcslen(s);
+    if (orig_len < 2 || orig_len > 4096) return;
+
+    wchar_t *backup = (wchar_t *)malloc((orig_len + 1) * sizeof(wchar_t));
+    if (!backup) return;
+    wcscpy(backup, s);
+
+    /* Rule A & B: Collapse 3+ identical CJK chars (except laughter), and 2x stutter-only chars */
+    size_t w = 0, i = 0, n = wcslen(s);
+    while (i < n) {
+        wchar_t c = s[i];
+        size_t j = i + 1;
+        while (j < n && s[j] == c) j++;
+        size_t run = j - i;
+        if (is_cjk_char_w(c) && !is_laughter_char_w(c)) {
+            if (run >= 3) {
+                s[w++] = c;
+                i = j;
+                continue;
+            }
+            if (run == 2 && is_stutter_char_w(c)) {
+                s[w++] = c;
+                i = j;
+                continue;
+            }
+        }
+        while (i < j) s[w++] = s[i++];
+    }
+    s[w] = L'\0';
+
+    /* Rule C1: Curated 2-char stutter phrases repeated 2+ times (with optional soft separator) */
+    static const wchar_t *PHRASE2[] = {
+        L"就是", L"这个", L"那个", L"然后", L"所以", L"但是", L"因为", L"如果",
+        L"其实", L"而且", L"我们", L"你们", L"他们", L"我的", L"你的", L"他的",
+        L"我说", L"可能", L"应该", L"感觉", L"觉得", L"意思", NULL
+    };
+    n = wcslen(s);
+    wchar_t *tmp = (wchar_t *)malloc((n + 4) * sizeof(wchar_t));
+    if (tmp) {
+        size_t r = 0, tw = 0;
+        while (r < n) {
+            int matched = 0;
+            for (int p = 0; PHRASE2[p]; p++) {
+                if (r + 2 <= n && wcsncmp(s + r, PHRASE2[p], 2) == 0) {
+                    size_t next = r + 2;
+                    int reps = 1;
+                    while (1) {
+                        size_t sep = next;
+                        while (sep < n && is_soft_sep_w(s[sep])) sep++;
+                        if (sep + 2 <= n && wcsncmp(s + sep, PHRASE2[p], 2) == 0) {
+                            next = sep + 2;
+                            reps++;
+                        } else {
+                            break;
+                        }
+                    }
+                    if (reps >= 2) {
+                        tmp[tw++] = PHRASE2[p][0];
+                        tmp[tw++] = PHRASE2[p][1];
+                        r = next;
+                        matched = 1;
+                        break;
+                    }
+                }
+            }
+            if (!matched) tmp[tw++] = s[r++];
+        }
+        tmp[tw] = L'\0';
+        wcscpy(s, tmp);
+
+        /* Rule C2: Any 3..6 char CJK/alnum block repeated 2+ times consecutively */
+        n = wcslen(s);
+        r = 0; tw = 0;
+        while (r < n) {
+            int collapsed = 0;
+            for (size_t blk = 6; blk >= 3; blk--) {
+                if (r + blk > n) continue;
+                int all_word = 1;
+                for (size_t k = 0; k < blk; k++) {
+                    if (!is_cjk_or_alnum(s[r + k])) { all_word = 0; break; }
+                }
+                if (!all_word) continue;
+                size_t next = r + blk;
+                int reps = 1;
+                while (1) {
+                    size_t sep = next;
+                    while (sep < n && is_soft_sep_w(s[sep])) sep++;
+                    if (sep + blk <= n && wcsncmp(s + sep, s + r, blk) == 0) {
+                        next = sep + blk;
+                        reps++;
+                    } else {
+                        break;
+                    }
+                }
+                if (reps >= 2) {
+                    memcpy(tmp + tw, s + r, blk * sizeof(wchar_t));
+                    tw += blk;
+                    r = next;
+                    collapsed = 1;
+                    break;
+                }
+            }
+            if (!collapsed) tmp[tw++] = s[r++];
+        }
+        tmp[tw] = L'\0';
+        wcscpy(s, tmp);
+
+        /* Rule D: Strip hesitation fillers at clause start when followed by soft sep */
+        static const wchar_t *FILLERS[] = {
+            L"那个就是说", L"那个就是", L"就是那个",
+            L"怎么说呢", L"就是说", L"然后呢", L"那个啥",
+            L"那个", L"呃", L"额", L"嗯", L"唔", L"嘶", NULL
+        };
+        n = wcslen(s);
+        r = 0; tw = 0;
+        int at_clause_start = 1;
+        while (r < n) {
+            if (at_clause_start) {
+                int stripped = 0;
+                for (int f = 0; FILLERS[f]; f++) {
+                    size_t fl = wcslen(FILLERS[f]);
+                    if (r + fl < n && wcsncmp(s + r, FILLERS[f], fl) == 0) {
+                        size_t sep = r + fl;
+                        if (is_soft_sep_w(s[sep])) {
+                            while (sep < n && is_soft_sep_w(s[sep])) sep++;
+                            /* Only strip if meaningful content remains after it */
+                            if (sep < n && has_content_w(s + sep)) {
+                                r = sep;
+                                stripped = 1;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (stripped) continue;
+            }
+            wchar_t ch = s[r++];
+            tmp[tw++] = ch;
+            if (is_clause_sep_w(ch)) at_clause_start = 1;
+            else if (!is_soft_sep_w(ch)) at_clause_start = 0;
+        }
+        tmp[tw] = L'\0';
+
+        /* Rule E: Collapse repeated commas and trim leading stray punctuation */
+        r = 0; tw = 0;
+        while (tmp[r] == L'，' || tmp[r] == L'、' || tmp[r] == L'；' ||
+               tmp[r] == L','  || tmp[r] == L';'  || tmp[r] == L' ' || tmp[r] == L'\t') {
+            r++;
+        }
+        while (tmp[r]) {
+            wchar_t ch = tmp[r++];
+            if ((ch == L'，' || ch == L'、' || ch == L',') &&
+                tw > 0 && (s[tw - 1] == L'，' || s[tw - 1] == L'、' || s[tw - 1] == L',')) {
+                continue;
+            }
+            s[tw++] = ch;
+        }
+        s[tw] = L'\0';
+        free(tmp);
+    }
+
+    if (!has_content_w(s)) {
+        wcscpy(s, backup);
+    }
+    free(backup);
+}
+
 static int postprocess_text(const char *raw_u8, const vf_config_t *cfg, char *out_u8, size_t out_cap) {
     if (!raw_u8 || !*raw_u8 || !out_u8 || out_cap == 0) return 0;
     out_u8[0] = '\0';
@@ -470,6 +680,16 @@ static int postprocess_text(const char *raw_u8, const vf_config_t *cfg, char *ou
         }
     }
 
+    if (cfg->clean_oral) {
+        clean_oral_text_w(final_w);
+        len = wcslen(final_w);
+        if (len == 0) {
+            free(simp);
+            free(wbuf);
+            return 0;
+        }
+    }
+
     int ulen = WideCharToMultiByte(CP_UTF8, 0, final_w, (int)len, out_u8, (int)(out_cap - 1), NULL, NULL);
     free(simp);
     free(wbuf);
@@ -495,9 +715,35 @@ static void decode_and_inject_segment(const float *samples, int32_t n) {
     if (res && res->text) {
         char text_buf[2048];
         if (postprocess_text(res->text, &cfg, text_buf, sizeof(text_buf))) {
+#ifdef VF_STANDALONE
+            if (cfg.llm_polish && cfg.llm_api_key[0] && cfg.llm_endpoint[0] && cfg.llm_model[0]) {
+                char polished[2048];
+                char llm_err[256] = {0};
+                int llm_ms = 0;
+                if (llm_polish_text(&cfg, text_buf, polished, sizeof(polished),
+                                    &llm_ms, llm_err, sizeof(llm_err)) && polished[0]) {
+                    if (cfg.log_text) {
+                        vf_log(2, "[llm] polished (%dms): %s -> %s", llm_ms, text_buf, polished);
+                    } else {
+                        vf_log(2, "[llm] polished (%dms): [%d 字] -> [%d 字]",
+                               llm_ms, count_utf8_chars(text_buf), count_utf8_chars(polished));
+                    }
+                    strncpy_s(text_buf, sizeof(text_buf), polished, _TRUNCATE);
+                    lat_ms += llm_ms;
+                } else if (llm_err[0]) {
+                    vf_log(1, "[llm] fallback to local (%dms): %s", llm_ms, llm_err);
+                }
+            }
+#endif
             int is_uni = (strcmp(cfg.inject_mode, "unicode") == 0);
-            vf_log(2, "[asr] (%.2fs, %dms, %s/%s) -> %s",
-                   (double)n / 16000.0, lat_ms, g_active_engine, g_active_provider, text_buf);
+            if (cfg.log_text) {
+                vf_log(2, "[asr] (%.2fs, %dms, %s/%s) -> %s",
+                       (double)n / 16000.0, lat_ms, g_active_engine, g_active_provider, text_buf);
+            } else {
+                vf_log(2, "[asr] (%.2fs, %dms, %s/%s) -> [%d 字]",
+                       (double)n / 16000.0, lat_ms, g_active_engine, g_active_provider,
+                       count_utf8_chars(text_buf));
+            }
             inject_text_utf8(text_buf, is_uni, cfg.restore_clipboard);
             vf_status_set_injected(text_buf, lat_ms);
         }
@@ -512,6 +758,7 @@ static void drain_vad_segments(void) {
     while (!g_api.vad_empty(g_vad)) {
         const SherpaOnnxSpeechSegment *seg = g_api.vad_front(g_vad);
         if (seg && seg->samples && seg->n > 0) {
+            g_last_speech_ms = GetTickCount64();
             decode_and_inject_segment(seg->samples, seg->n);
         }
         if (seg) g_api.destroy_seg(seg);
@@ -559,6 +806,15 @@ static void rs_feed_and_vad(resampler_t *rs, const float *in, uint32_t n, int sr
     rs->has_last = 1;
 }
 
+static void unload_recognizer_to_standby(const vf_config_t *cfg, const char *reason) {
+    destroy_rec();
+    strcpy_s(g_active_provider, sizeof(g_active_provider), "standby");
+    SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+    vf_status_set_model(0, "standby", cfg ? cfg->model_engine : g_active_engine, NULL);
+    vf_status_set_state(VF_STATE_IDLE);
+    vf_log(2, "[asr] unloaded model (%s) -> standby", reason ? reason : "?");
+}
+
 /* ── Main ASR worker thread ────────────────────────────────────────────────── */
 static DWORD WINAPI asr_thread_proc(LPVOID param) {
     (void)param;
@@ -581,6 +837,9 @@ static DWORD WINAPI asr_thread_proc(LPVOID param) {
     }
 
     int was_recording = 0;
+    ULONGLONG last_activity_ms = GetTickCount64();
+    ULONGLONG rec_start_ms = 0;
+    ULONGLONG last_autostop_check_ms = 0;
     resampler_t rs;
     rs_reset(&rs);
     float acc512[512];
@@ -588,14 +847,26 @@ static DWORD WINAPI asr_thread_proc(LPVOID param) {
     static float pull_buf[8192];
 
     while (!atomic_load(&g_shutdown)) {
-        if (!vf_is_recording()) {
+        if (!vf_is_recording() && !was_recording) {
             if (atomic_exchange(&g_reload_vad, 0)) {
                 vf_config_get(&cfg);
                 build_vad(&cfg);
             }
             if (atomic_exchange(&g_reload_model, 0)) {
+                atomic_store(&g_unload_model, 0);
                 vf_config_get(&cfg);
-                build_recognizer(&cfg);
+                if (build_recognizer(&cfg)) last_activity_ms = GetTickCount64();
+            }
+            if (atomic_exchange(&g_unload_model, 0) && g_rec != NULL) {
+                vf_config_get(&cfg);
+                unload_recognizer_to_standby(&cfg, "manual");
+            }
+            vf_config_get(&cfg);
+            if (cfg.idle_unload_min > 0 && g_rec != NULL) {
+                ULONGLONG idle_ms = GetTickCount64() - last_activity_ms;
+                if (idle_ms >= (ULONGLONG)cfg.idle_unload_min * 60000ULL) {
+                    unload_recognizer_to_standby(&cfg, "idle_timeout");
+                }
             }
         }
 
@@ -603,6 +874,10 @@ static DWORD WINAPI asr_thread_proc(LPVOID param) {
 
         if (rec_now && !was_recording) {
             was_recording = 1;
+            rec_start_ms = GetTickCount64();
+            g_last_speech_ms = 0;
+            last_autostop_check_ms = rec_start_ms;
+            last_activity_ms = rec_start_ms;
             rs_reset(&rs);
             acc_len = 0;
             if (!g_vad) {
@@ -616,6 +891,7 @@ static DWORD WINAPI asr_thread_proc(LPVOID param) {
                     was_recording = 0;
                     continue;
                 }
+                last_activity_ms = GetTickCount64();
                 vf_status_set_state(VF_STATE_RECORDING);
             }
             g_api.vad_reset(g_vad);
@@ -626,6 +902,9 @@ static DWORD WINAPI asr_thread_proc(LPVOID param) {
             uint32_t got;
             while ((got = vf_ring_read(pull_buf, 8192)) > 0) {
                 if (g_vad) rs_feed_and_vad(&rs, pull_buf, got, sr, acc512, &acc_len);
+            }
+            if (g_last_speech_ms > last_activity_ms) {
+                last_activity_ms = g_last_speech_ms;
             }
 
             if (!rec_now) {
@@ -640,15 +919,31 @@ static DWORD WINAPI asr_thread_proc(LPVOID param) {
                     g_api.vad_reset(g_vad);
                 }
                 was_recording = 0;
+                last_activity_ms = GetTickCount64();
                 vf_status_set_state(g_rec ? VF_STATE_IDLE : VF_STATE_ERROR);
                 continue;
+            }
+
+            ULONGLONG now_tick = GetTickCount64();
+            if (now_tick - last_autostop_check_ms >= 1000) {
+                last_autostop_check_ms = now_tick;
+                vf_config_get(&cfg);
+                if (cfg.auto_stop_min > 0) {
+                    ULONGLONG ref_ms = (g_last_speech_ms > rec_start_ms) ? g_last_speech_ms : rec_start_ms;
+                    if (now_tick - ref_ms >= (ULONGLONG)cfg.auto_stop_min * 60000ULL) {
+                        vf_log(2, "[asr] auto-stop: no speech for %d min", cfg.auto_stop_min);
+                        vf_set_recording(0, "auto_stop_silence");
+                    }
+                }
             }
 
             WaitForSingleObject(g_wake_ev, 15);
             continue;
         }
 
-        WaitForSingleObject(g_wake_ev, INFINITE);
+        vf_config_get(&cfg);
+        DWORD wait_ms = (g_rec != NULL && cfg.idle_unload_min > 0) ? 5000 : INFINITE;
+        WaitForSingleObject(g_wake_ev, wait_ms);
     }
 
     destroy_vad();
@@ -672,6 +967,11 @@ void asr_wake(void) {
 void asr_request_reload(void) {
     atomic_store(&g_reload_model, 1);
     atomic_store(&g_reload_vad, 1);
+    asr_wake();
+}
+
+void asr_request_unload(void) {
+    atomic_store(&g_unload_model, 1);
     asr_wake();
 }
 

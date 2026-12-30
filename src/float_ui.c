@@ -16,8 +16,9 @@
 #define WM_VF_UPDATE       (WM_APP + 1)
 #define WM_VF_CONFIG       (WM_APP + 2)
 #define WM_VF_RESET        (WM_APP + 3)
-#define WM_VF_SHOW_PILL    (WM_APP + 4)
-#define WM_VF_TRAY         (WM_APP + 5)
+#define WM_VF_SHOW_PILL     (WM_APP + 4)
+#define WM_VF_TRAY          (WM_APP + 5)
+#define WM_VF_OPEN_SETTINGS (WM_APP + 6)
 #define WM_VF_CLEANUP_MAIN (WM_APP + 77)
 #define VF_MAIN_SUBCLASS_ID ((UINT_PTR)0x41555241)
 
@@ -39,6 +40,7 @@
 #define IDM_OPEN_SETTINGS 2020
 #define IDM_AUTOSTART     2021
 #define IDM_QUIT          2022
+#define IDM_UNLOAD_MODEL  2023
 #define IDM_MIC_DEFAULT   2100
 #define IDM_MIC_BASE      2101
 #define IDM_MIC_MAX       2131
@@ -537,7 +539,7 @@ static LRESULT CALLBACK main_thread_init_hook(int code, WPARAM wParam, LPARAM lP
     return CallNextHookEx(NULL, code, wParam, lParam);
 }
 
-/* ── Sync AuraMic title, icon, WS_THICKFRAME & DPI size on host windows ───── */
+/* ── Sync AuraMic title, icon, WS_THICKFRAME & DPI size on MicYou windows ──── */
 static void adjust_main_window_once(HWND hwnd) {
     if (hwnd == g_main_hwnd_adjusted) return;
     g_main_hwnd_adjusted = hwnd;
@@ -636,7 +638,7 @@ static BOOL CALLBACK enum_rename_proc(HWND hwnd, LPARAM lParam) {
     wcsncpy_s(lower, 256, title, _TRUNCATE);
     _wcslwr_s(lower, 256);
 
-    wchar_t *hit = wcsstr(lower, L"auramic");
+    wchar_t *hit = wcsstr(lower, L"micyou");
     if (hit) {
         size_t off = (size_t)(hit - lower);
         wchar_t next[256];
@@ -1115,11 +1117,13 @@ static void paint_glass_pill(HWND hwnd, HDC target_dc) {
         MultiByteToWideChar(CP_UTF8, 0, cfg.hotkey, -1, hk, 24);
         _wcsupr_s(hk, 24);
         const wchar_t *pv = (strcmp(st.active_provider, "cuda") == 0) ? L"GPU" :
-                            (strcmp(st.active_provider, "cpu") == 0)  ? L"CPU" : L"待命";
+                            (strcmp(st.active_provider, "cpu") == 0)  ? L"CPU" :
+                            (strcmp(st.active_provider, "standby") == 0) ? L"休眠省内存" : L"待命";
         const wchar_t *eg = (strcmp(st.active_engine, "sense_voice") == 0) ? L"SV" :
                             (strcmp(st.active_engine, "funasr_nano") == 0) ? L"Nano" : L"";
-        if (eg[0]) swprintf_s(line2, 64, L"%s·%s · %s", pv, eg, hk);
-        else       swprintf_s(line2, 64, L"%s · %s", pv, hk);
+        if (strcmp(st.active_provider, "standby") == 0) swprintf_s(line2, 64, L"休眠省内存 · %s", hk);
+        else if (eg[0]) swprintf_s(line2, 64, L"%s·%s · %s", pv, eg, hk);
+        else            swprintf_s(line2, 64, L"%s · %s", pv, hk);
     }
 
     HFONT f_main = CreateFontW(-dpi_px(13, dpi), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
@@ -1165,11 +1169,11 @@ static void show_context_menu(HWND hwnd, POINT pt) {
         AppendMenuW(scene_menu, MF_STRING | (strcmp(cfg.scene_preset, "music_focus") == 0 ? MF_CHECKED : 0),
                     IDM_SCENE_MUSIC, L"音乐专注 (Broadcast + Nano GPU)");
         AppendMenuW(scene_menu, MF_STRING | (strcmp(cfg.scene_preset, "quiet_daily") == 0 ? MF_CHECKED : 0),
-                    IDM_SCENE_QUIET, L"日常安静 (默认麦克风 + Nano GPU)");
+                    IDM_SCENE_QUIET, L"日常安静 (TSP207 + Nano GPU)");
         AppendMenuW(scene_menu, MF_STRING | (strcmp(cfg.scene_preset, "fast_low_gpu") == 0 ? MF_CHECKED : 0),
-                    IDM_SCENE_FAST,  L"极速低占 (默认麦克风 + SenseVoice GPU)");
+                    IDM_SCENE_FAST,  L"极速低占 (TSP207 + SenseVoice GPU)");
         AppendMenuW(scene_menu, MF_STRING | (strcmp(cfg.scene_preset, "zero_gpu") == 0 ? MF_CHECKED : 0),
-                    IDM_SCENE_ZERO,  L"零显卡模式 (默认麦克风 + SenseVoice CPU)");
+                    IDM_SCENE_ZERO,  L"零显卡模式 (TSP207 + SenseVoice CPU)");
         AppendMenuW(menu, MF_POPUP, (UINT_PTR)scene_menu, L"场景模式");
     }
 
@@ -1223,6 +1227,7 @@ static void show_context_menu(HWND hwnd, POINT pt) {
 
 #ifdef VF_STANDALONE
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(menu, MF_STRING, IDM_UNLOAD_MODEL,  L"立即休眠释放内存");
     AppendMenuW(menu, MF_STRING, IDM_OPEN_SETTINGS, L"打开设置面板...");
     AppendMenuW(menu, MF_STRING | (vf_get_autostart() ? MF_CHECKED : 0),
                 IDM_AUTOSTART, L"开机自动启动");
@@ -1279,6 +1284,7 @@ static void show_context_menu(HWND hwnd, POINT pt) {
         case IDM_SCENE_ZERO:    vf_apply_scene_preset("zero_gpu"); break;
         case IDM_THEME_STARLIGHT: vf_apply_theme_preset("aemeath_starlight"); break;
         case IDM_THEME_MECHA:     vf_apply_theme_preset("aemeath_mecha"); break;
+        case IDM_UNLOAD_MODEL:  asr_request_unload(); break;
         case IDM_OPEN_SETTINGS: settings_http_open_ui(); break;
         case IDM_AUTOSTART:     vf_set_autostart(!vf_get_autostart()); break;
         case IDM_QUIT:          vf_request_quit(); break;
@@ -1490,6 +1496,10 @@ static LRESULT CALLBACK pill_wndproc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
             return 0;
 
 #ifdef VF_STANDALONE
+        case WM_VF_OPEN_SETTINGS:
+            settings_http_open_ui();
+            return 0;
+
         case WM_VF_TRAY:
             if (lParam == WM_LBUTTONUP) {
                 vf_config_t c;

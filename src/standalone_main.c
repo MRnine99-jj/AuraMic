@@ -7,11 +7,14 @@
 #include <stdarg.h>
 #include <ctype.h>
 
-#define WM_VF_SHOW_PILL (WM_APP + 4)
+#define WM_VF_SHOW_PILL     (WM_APP + 4)
+#define WM_VF_OPEN_SETTINGS (WM_APP + 6)
+#define VF_LOG_MAX          (1024 * 1024)
 
 static wchar_t g_app_dir_w[MAX_PATH];
 static wchar_t g_plugin_dir_w[MAX_PATH];
 static char    g_plugin_dir_u8[MAX_PATH * 3];
+static wchar_t g_log_path[MAX_PATH];
 
 static CRITICAL_SECTION g_log_lock;
 static int              g_log_lock_init = 0;
@@ -34,6 +37,13 @@ static _Atomic uint32_t  g_level_bits = 0;
 static _Atomic int       g_sample_rate = 48000;
 static _Atomic int       g_streaming = 0;
 
+static void rotate_log_if_needed_locked(void) {
+    if (!g_log_path[0]) return;
+    wchar_t bak[MAX_PATH];
+    swprintf_s(bak, MAX_PATH, L"%s.1", g_log_path);
+    MoveFileExW(g_log_path, bak, MOVEFILE_REPLACE_EXISTING);
+}
+
 /* ── Logging ───────────────────────────────────────────────────────────────── */
 void vf_log(int level, const char *fmt, ...) {
     char msg[1024];
@@ -52,6 +62,12 @@ void vf_log(int level, const char *fmt, ...) {
                     st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds,
                     lv, msg);
             fflush(g_log_file);
+            if (ftell(g_log_file) > VF_LOG_MAX) {
+                fclose(g_log_file);
+                g_log_file = NULL;
+                rotate_log_if_needed_locked();
+                g_log_file = _wfopen(g_log_path, L"a");
+            }
         }
         LeaveCriticalSection(&g_log_lock);
     }
@@ -59,11 +75,22 @@ void vf_log(int level, const char *fmt, ...) {
 
 static void open_log_file(void) {
     if (!g_app_dir_w[0]) return;
-    wchar_t path[MAX_PATH];
-    swprintf_s(path, MAX_PATH, L"%s\\auramic.log", g_app_dir_w);
+    swprintf_s(g_log_path, MAX_PATH, L"%s\\auramic.log", g_app_dir_w);
     EnterCriticalSection(&g_log_lock);
-    if (g_log_file) fclose(g_log_file);
-    g_log_file = _wfopen(path, L"a");
+    if (g_log_file) {
+        fclose(g_log_file);
+        g_log_file = NULL;
+    }
+    WIN32_FILE_ATTRIBUTE_DATA fad;
+    if (GetFileAttributesExW(g_log_path, GetFileExInfoStandard, &fad)) {
+        ULARGE_INTEGER sz;
+        sz.LowPart = fad.nFileSizeLow;
+        sz.HighPart = fad.nFileSizeHigh;
+        if (sz.QuadPart > (ULONGLONG)VF_LOG_MAX) {
+            rotate_log_if_needed_locked();
+        }
+    }
+    g_log_file = _wfopen(g_log_path, L"a");
     LeaveCriticalSection(&g_log_lock);
 }
 
@@ -156,7 +183,7 @@ void vf_config_defaults(vf_config_t *cfg) {
     cfg->force_simplified  = 1;
     cfg->use_itn           = 1;
     strcpy_s(cfg->hotwords, sizeof(cfg->hotwords),
-             "Gemini,Claude,ChatGPT,GPT,DeepSeek,OpenAI,GitHub,Python,CUDA,GPU,CPU,API,AuraMic");
+             "Gemini,Claude,ChatGPT,GPT,SillyTavern,Antigravity,MicYou,AuraMic,DeepSeek,OpenAI,GitHub,Python,CUDA,GPU,CPU,API");
     strcpy_s(cfg->load_timing, sizeof(cfg->load_timing), "on_start");
     cfg->vad_threshold     = 0.45f;
     cfg->silence_ms        = 1000;
@@ -171,6 +198,19 @@ void vf_config_defaults(vf_config_t *cfg) {
     strcpy_s(cfg->scene_preset, sizeof(cfg->scene_preset), "quiet_daily");
     strcpy_s(cfg->theme_preset, sizeof(cfg->theme_preset), "aemeath_starlight");
     cfg->auto_launch_broadcast = 1;
+    cfg->idle_unload_min       = 5;
+    cfg->clean_oral            = 1;
+    cfg->llm_polish            = 0;
+    strcpy_s(cfg->llm_preset, sizeof(cfg->llm_preset), "zhipu");
+    strcpy_s(cfg->llm_profile_id, sizeof(cfg->llm_profile_id), "zhipu");
+    strcpy_s(cfg->llm_endpoint, sizeof(cfg->llm_endpoint), "https://open.bigmodel.cn/api/paas/v4/chat/completions");
+    strcpy_s(cfg->llm_model, sizeof(cfg->llm_model), "glm-4.7-flash");
+    cfg->llm_api_key[0]        = '\0';
+    strcpy_s(cfg->llm_style, sizeof(cfg->llm_style), "polish");
+    cfg->llm_disable_thinking  = 1;
+    cfg->llm_timeout_ms        = 3000;
+    cfg->auto_stop_min         = 3;
+    cfg->log_text              = 0;
 }
 
 static void save_config_disk(const vf_config_t *cfg) {
@@ -180,15 +220,34 @@ static void save_config_disk(const vf_config_t *cfg) {
     swprintf_s(tmp, MAX_PATH, L"%s\\auramic_config.json.tmp", g_app_dir_w);
 
     char esc_hk[160], esc_hw[1200], esc_mid[320], esc_mname[320], esc_scene[80], esc_theme[80];
+    char esc_lpre[64], esc_lpid[160], esc_lurl[600], esc_lmod[160], esc_lsty[64];
+    char enc_lkey[1600], esc_lkey_enc[1800];
+    ZeroMemory(enc_lkey, sizeof(enc_lkey));
+    ZeroMemory(esc_lkey_enc, sizeof(esc_lkey_enc));
+    if (cfg->llm_api_key[0]) {
+        if (!vf_secret_protect(cfg->llm_api_key, enc_lkey, sizeof(enc_lkey))) {
+            strncpy_s(enc_lkey, sizeof(enc_lkey), cfg->llm_api_key, _TRUNCATE);
+        }
+    }
     json_escape(cfg->hotkey, esc_hk, sizeof(esc_hk));
     json_escape(cfg->hotwords, esc_hw, sizeof(esc_hw));
     json_escape(cfg->mic_device_id, esc_mid, sizeof(esc_mid));
     json_escape(cfg->mic_device_name, esc_mname, sizeof(esc_mname));
     json_escape(cfg->scene_preset[0] ? cfg->scene_preset : "custom", esc_scene, sizeof(esc_scene));
     json_escape(cfg->theme_preset[0] ? cfg->theme_preset : "aemeath_starlight", esc_theme, sizeof(esc_theme));
+    json_escape(cfg->llm_preset[0] ? cfg->llm_preset : "zhipu", esc_lpre, sizeof(esc_lpre));
+    json_escape(cfg->llm_profile_id[0] ? cfg->llm_profile_id : "zhipu", esc_lpid, sizeof(esc_lpid));
+    json_escape(cfg->llm_endpoint, esc_lurl, sizeof(esc_lurl));
+    json_escape(cfg->llm_model, esc_lmod, sizeof(esc_lmod));
+    json_escape(enc_lkey, esc_lkey_enc, sizeof(esc_lkey_enc));
+    json_escape(cfg->llm_style[0] ? cfg->llm_style : "polish", esc_lsty, sizeof(esc_lsty));
 
     FILE *f = _wfopen(tmp, L"wb");
-    if (!f) return;
+    if (!f) {
+        SecureZeroMemory(enc_lkey, sizeof(enc_lkey));
+        SecureZeroMemory(esc_lkey_enc, sizeof(esc_lkey_enc));
+        return;
+    }
     fprintf(f,
         "{\n"
         "  \"enabled\": %s,\n"
@@ -214,7 +273,21 @@ static void save_config_disk(const vf_config_t *cfg) {
         "  \"micDeviceName\": \"%s\",\n"
         "  \"scenePreset\": \"%s\",\n"
         "  \"themePreset\": \"%s\",\n"
-        "  \"autoLaunchBroadcast\": %s\n"
+        "  \"autoLaunchBroadcast\": %s,\n"
+        "  \"idleUnloadMin\": %d,\n"
+        "  \"autoStopMin\": %d,\n"
+        "  \"logText\": %s,\n"
+        "  \"cleanOral\": %s,\n"
+        "  \"llmPolish\": %s,\n"
+        "  \"llmPreset\": \"%s\",\n"
+        "  \"llmProfileId\": \"%s\",\n"
+        "  \"llmEndpoint\": \"%s\",\n"
+        "  \"llmModel\": \"%s\",\n"
+        "  \"llmApiKey\": \"\",\n"
+        "  \"llmApiKeyEnc\": \"%s\",\n"
+        "  \"llmStyle\": \"%s\",\n"
+        "  \"llmDisableThinking\": %s,\n"
+        "  \"llmTimeoutMs\": %d\n"
         "}\n",
         cfg->enabled ? "true" : "false",
         esc_hk,
@@ -239,8 +312,23 @@ static void save_config_disk(const vf_config_t *cfg) {
         esc_mname,
         esc_scene,
         esc_theme,
-        cfg->auto_launch_broadcast ? "true" : "false");
+        cfg->auto_launch_broadcast ? "true" : "false",
+        cfg->idle_unload_min,
+        cfg->auto_stop_min,
+        cfg->log_text ? "true" : "false",
+        cfg->clean_oral ? "true" : "false",
+        cfg->llm_polish ? "true" : "false",
+        esc_lpre,
+        esc_lpid,
+        esc_lurl,
+        esc_lmod,
+        esc_lkey_enc,
+        esc_lsty,
+        cfg->llm_disable_thinking ? "true" : "false",
+        cfg->llm_timeout_ms);
     fclose(f);
+    SecureZeroMemory(enc_lkey, sizeof(enc_lkey));
+    SecureZeroMemory(esc_lkey_enc, sizeof(esc_lkey_enc));
     MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING);
 }
 
@@ -290,7 +378,40 @@ static void load_config_disk(vf_config_t *cfg) {
     jget_str(buf, "scenePreset", cfg->scene_preset, sizeof(cfg->scene_preset));
     jget_str(buf, "themePreset", cfg->theme_preset, sizeof(cfg->theme_preset));
     jget_bool(buf, "autoLaunchBroadcast", &cfg->auto_launch_broadcast);
+    if (jget_num(buf, "idleUnloadMin", &d)) cfg->idle_unload_min = (int)(d + 0.5);
+    if (jget_num(buf, "autoStopMin", &d)) cfg->auto_stop_min = (int)(d + 0.5);
+    jget_bool(buf, "logText", &cfg->log_text);
+    jget_bool(buf, "cleanOral", &cfg->clean_oral);
+    jget_bool(buf, "llmPolish", &cfg->llm_polish);
+    jget_str(buf, "llmPreset", cfg->llm_preset, sizeof(cfg->llm_preset));
+    jget_str(buf, "llmProfileId", cfg->llm_profile_id, sizeof(cfg->llm_profile_id));
+    jget_str(buf, "llmEndpoint", cfg->llm_endpoint, sizeof(cfg->llm_endpoint));
+    jget_str(buf, "llmModel", cfg->llm_model, sizeof(cfg->llm_model));
+    char enc_tmp[1600];
+    ZeroMemory(enc_tmp, sizeof(enc_tmp));
+    int migrate_key = 0;
+    if (jget_str(buf, "llmApiKeyEnc", enc_tmp, sizeof(enc_tmp)) && enc_tmp[0]) {
+        vf_secret_unprotect(enc_tmp, cfg->llm_api_key, sizeof(cfg->llm_api_key));
+    } else if (jget_str(buf, "llmApiKey", cfg->llm_api_key, sizeof(cfg->llm_api_key)) && cfg->llm_api_key[0]) {
+        migrate_key = 1;
+    }
+    SecureZeroMemory(enc_tmp, sizeof(enc_tmp));
+    jget_str(buf, "llmStyle", cfg->llm_style, sizeof(cfg->llm_style));
+    jget_bool(buf, "llmDisableThinking", &cfg->llm_disable_thinking);
+    if (jget_num(buf, "llmTimeoutMs", &d)) cfg->llm_timeout_ms = (int)(d + 0.5);
     free(buf);
+
+    if (cfg->idle_unload_min < 0) cfg->idle_unload_min = 0;
+    if (cfg->idle_unload_min > 60) cfg->idle_unload_min = 60;
+    if (cfg->auto_stop_min < 0) cfg->auto_stop_min = 0;
+    if (cfg->auto_stop_min > 60) cfg->auto_stop_min = 60;
+    if (cfg->llm_timeout_ms < 1000) cfg->llm_timeout_ms = 3000;
+    if (cfg->llm_timeout_ms > 8000) cfg->llm_timeout_ms = 8000;
+    if (!cfg->llm_preset[0]) strcpy_s(cfg->llm_preset, sizeof(cfg->llm_preset), "zhipu");
+    if (!cfg->llm_profile_id[0]) strncpy_s(cfg->llm_profile_id, sizeof(cfg->llm_profile_id), cfg->llm_preset, _TRUNCATE);
+    if (!cfg->llm_endpoint[0]) strcpy_s(cfg->llm_endpoint, sizeof(cfg->llm_endpoint), "https://open.bigmodel.cn/api/paas/v4/chat/completions");
+    if (!cfg->llm_model[0]) strcpy_s(cfg->llm_model, sizeof(cfg->llm_model), "glm-4.7-flash");
+    if (!cfg->llm_style[0]) strcpy_s(cfg->llm_style, sizeof(cfg->llm_style), "polish");
 
     if (!cfg->hotkey[0]) strcpy_s(cfg->hotkey, sizeof(cfg->hotkey), "f8");
     if (!cfg->model_engine[0]) strcpy_s(cfg->model_engine, sizeof(cfg->model_engine), "funasr_nano");
@@ -300,6 +421,10 @@ static void load_config_disk(vf_config_t *cfg) {
     if (!cfg->scene_preset[0]) strcpy_s(cfg->scene_preset, sizeof(cfg->scene_preset), "quiet_daily");
     if (strcmp(cfg->theme_preset, "aemeath_starlight") != 0 && strcmp(cfg->theme_preset, "aemeath_mecha") != 0) {
         strcpy_s(cfg->theme_preset, sizeof(cfg->theme_preset), "aemeath_starlight");
+    }
+    if (migrate_key) {
+        save_config_disk(cfg);
+        vf_log(2, "[cfg] migrated legacy plaintext API key to DPAPI");
     }
 }
 
@@ -342,6 +467,7 @@ void vf_apply_full_config(const vf_config_t *new_cfg) {
     hotkey_update_config(snap.hotkey, snap.trigger_mode, snap.sound_feedback);
     float_ui_apply_config(&snap);
     if (need_model || need_vad) asr_notify_config_changed(need_model, need_vad);
+    else if (old_cfg.idle_unload_min != snap.idle_unload_min) asr_wake();
     if (need_mic) mic_capture_request_reopen();
     vf_log(2, "[cfg] saved engine=%s provider=%s mic='%s' hk=%s",
            snap.model_engine, snap.provider, snap.mic_device_name, snap.hotkey);
@@ -464,7 +590,7 @@ int vf_apply_scene_preset(const char *preset_id) {
         cfg.silence_ms       = 1000;
         cfg.max_speech_sec   = 15;
     } else if (!strcmp(preset_id, "quiet_daily")) {
-        mic_key = NULL;
+        mic_key = "TSP207";
         strcpy_s(cfg.model_engine, sizeof(cfg.model_engine), "funasr_nano");
         strcpy_s(cfg.provider, sizeof(cfg.provider), "cuda");
         strcpy_s(cfg.trigger_mode, sizeof(cfg.trigger_mode), "toggle");
@@ -475,7 +601,7 @@ int vf_apply_scene_preset(const char *preset_id) {
         cfg.silence_ms       = 950;
         cfg.max_speech_sec   = 15;
     } else if (!strcmp(preset_id, "fast_low_gpu")) {
-        mic_key = NULL;
+        mic_key = "TSP207";
         strcpy_s(cfg.model_engine, sizeof(cfg.model_engine), "sense_voice");
         strcpy_s(cfg.provider, sizeof(cfg.provider), "cuda");
         strcpy_s(cfg.trigger_mode, sizeof(cfg.trigger_mode), "toggle");
@@ -486,7 +612,7 @@ int vf_apply_scene_preset(const char *preset_id) {
         cfg.silence_ms       = 750;
         cfg.max_speech_sec   = 12;
     } else if (!strcmp(preset_id, "zero_gpu")) {
-        mic_key = NULL;
+        mic_key = "TSP207";
         strcpy_s(cfg.model_engine, sizeof(cfg.model_engine), "sense_voice");
         strcpy_s(cfg.provider, sizeof(cfg.provider), "cpu");
         strcpy_s(cfg.trigger_mode, sizeof(cfg.trigger_mode), "toggle");
@@ -501,13 +627,8 @@ int vf_apply_scene_preset(const char *preset_id) {
         return 0;
     }
 
-    if (mic_key && *mic_key) {
-        find_mic_by_substr(mic_key, cfg.mic_device_id, sizeof(cfg.mic_device_id),
-                           cfg.mic_device_name, sizeof(cfg.mic_device_name));
-    } else {
-        strcpy_s(cfg.mic_device_id, sizeof(cfg.mic_device_id), "default");
-        strcpy_s(cfg.mic_device_name, sizeof(cfg.mic_device_name), "系统默认");
-    }
+    find_mic_by_substr(mic_key, cfg.mic_device_id, sizeof(cfg.mic_device_id),
+                       cfg.mic_device_name, sizeof(cfg.mic_device_name));
     strncpy_s(cfg.scene_preset, sizeof(cfg.scene_preset), preset_id, _TRUNCATE);
     vf_apply_full_config(&cfg);
     vf_log(2, "[scene] switched to '%s' (mic='%s', engine=%s/%s, vad=%.2f)",
@@ -801,12 +922,18 @@ static void resolve_dirs(void) {
 
     if (dll_exists_in(g_app_dir_w)) {
         wcsncpy_s(g_plugin_dir_w, MAX_PATH, g_app_dir_w, _TRUNCATE);
+    } else if (dll_exists_in(L"T:\\OpenTools\\MicYou-Data\\plugins\\local.voicefloat")) {
+        wcsncpy_s(g_plugin_dir_w, MAX_PATH, L"T:\\OpenTools\\MicYou-Data\\plugins\\local.voicefloat", _TRUNCATE);
     } else {
-        wchar_t env_dir[MAX_PATH] = {0};
-        DWORD n = GetEnvironmentVariableW(L"AURAMIC_RUNTIME_DIR", env_dir, MAX_PATH);
-        if (n > 0 && n < MAX_PATH && dll_exists_in(env_dir)) {
-            wcsncpy_s(g_plugin_dir_w, MAX_PATH, env_dir, _TRUNCATE);
-        } else {
+        wchar_t appdata[MAX_PATH] = {0};
+        if (GetEnvironmentVariableW(L"APPDATA", appdata, MAX_PATH) > 0) {
+            wchar_t cand[MAX_PATH];
+            swprintf_s(cand, MAX_PATH, L"%s\\micyou\\plugins\\local.voicefloat", appdata);
+            if (dll_exists_in(cand)) {
+                wcsncpy_s(g_plugin_dir_w, MAX_PATH, cand, _TRUNCATE);
+            }
+        }
+        if (!g_plugin_dir_w[0]) {
             wcsncpy_s(g_plugin_dir_w, MAX_PATH, g_app_dir_w, _TRUNCATE);
         }
     }
@@ -831,7 +958,12 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, LPWSTR lpCmdLine, int nCmd
     g_mutex = CreateMutexW(NULL, FALSE, L"Local\\AuraMicStandaloneV2");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         HWND existing = FindWindowW(L"AuraMicVoiceFloatGlassWnd", NULL);
-        if (existing) PostMessageW(existing, WM_VF_SHOW_PILL, 0, 0);
+        if (existing) {
+            if (lpCmdLine && wcsstr(lpCmdLine, L"--settings"))
+                PostMessageW(existing, WM_VF_OPEN_SETTINGS, 0, 0);
+            else
+                PostMessageW(existing, WM_VF_SHOW_PILL, 0, 0);
+        }
         if (g_mutex) CloseHandle(g_mutex);
         return 0;
     }
@@ -869,6 +1001,9 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, LPWSTR lpCmdLine, int nCmd
     settings_http_start();
     hotkey_start(&cfg);
     float_ui_start(&cfg);
+    if (lpCmdLine && wcsstr(lpCmdLine, L"--settings")) {
+        settings_http_open_ui();
+    }
 
     WaitForSingleObject(g_quit_ev, INFINITE);
 
@@ -879,6 +1014,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, LPWSTR lpCmdLine, int nCmd
     mic_capture_stop();
     settings_http_stop();
     asr_stop();
+    llm_polish_shutdown();
 
     if (g_quit_ev) CloseHandle(g_quit_ev);
     EnterCriticalSection(&g_log_lock);

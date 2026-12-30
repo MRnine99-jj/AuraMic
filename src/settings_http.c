@@ -19,6 +19,10 @@ static SOCKET      g_listen_sock = INVALID_SOCKET;
 static int         g_port = 0;
 static char        g_token[40] = {0};
 
+static vf_mic_device_t g_dev_cache[24];
+static int             g_dev_count = 0;
+static ULONGLONG       g_dev_tick = 0;
+
 /* ── Cryptographic random 32-hex session token ─────────────────────────────── */
 static void generate_token(void) {
     unsigned char buf[16];
@@ -183,42 +187,116 @@ static int header_matches_token(const char *hdr_block) {
     return 0;
 }
 
-static void build_config_json(char *buf, size_t cap) {
+static void format_last_probe_json(char *buf, size_t cap, const vf_config_t *cfg, const vf_status_t *st) {
+    char esc_hk[160], esc_text[1200], esc_err[600], esc_amic[320];
+    json_escape(cfg->hotkey, esc_hk, sizeof(esc_hk));
+    json_escape(st->last_text, esc_text, sizeof(esc_text));
+    json_escape(st->error_msg, esc_err, sizeof(esc_err));
+    json_escape(st->active_mic, esc_amic, sizeof(esc_amic));
+
+    const char *st_name = (st->state == VF_STATE_LOADING)     ? "loading" :
+                          (st->state == VF_STATE_IDLE)        ? "idle" :
+                          (st->state == VF_STATE_RECORDING)   ? "recording" :
+                          (st->state == VF_STATE_RECOGNIZING) ? "recognizing" : "error";
+
+    snprintf(buf, cap,
+        "{"
+        "\"state\":\"%s\","
+        "\"modelReady\":%s,"
+        "\"activeProvider\":\"%s\","
+        "\"modelEngine\":\"%s\","
+        "\"activeMic\":\"%s\","
+        "\"recording\":%s,"
+        "\"streaming\":%s,"
+        "\"sampleRate\":%d,"
+        "\"level\":%.5f,"
+        "\"hotkey\":\"%s\","
+        "\"lastText\":\"%s\","
+        "\"lastLatencyMs\":%d,"
+        "\"totalInjected\":%d,"
+        "\"error\":\"%s\""
+        "}",
+        st_name,
+        st->model_ready ? "true" : "false",
+        st->active_provider,
+        st->active_engine[0] ? st->active_engine : cfg->model_engine,
+        esc_amic,
+        st->recording ? "true" : "false",
+        st->streaming ? "true" : "false",
+        st->sample_rate,
+        st->level,
+        esc_hk,
+        esc_text,
+        st->last_latency_ms,
+        st->total_injected,
+        esc_err);
+}
+
+static void build_status_json(char *buf, size_t cap) {
+    vf_config_t cfg;
+    vf_status_t st;
+    vf_config_get(&cfg);
+    vf_status_get(&st);
+
+    char esc_scene[80], esc_theme[80], probe_json[3072];
+    json_escape(cfg.scene_preset[0] ? cfg.scene_preset : "custom", esc_scene, sizeof(esc_scene));
+    json_escape(cfg.theme_preset[0] ? cfg.theme_preset : "aemeath_starlight", esc_theme, sizeof(esc_theme));
+    format_last_probe_json(probe_json, sizeof(probe_json), &cfg, &st);
+
+    snprintf(buf, cap,
+        "{"
+        "\"scenePreset\":\"%s\","
+        "\"themePreset\":\"%s\","
+        "\"llmPolish\":%s,"
+        "\"autoStopMin\":%d,"
+        "\"lastProbe\":%s"
+        "}",
+        esc_scene,
+        esc_theme,
+        cfg.llm_polish ? "true" : "false",
+        cfg.auto_stop_min,
+        probe_json);
+}
+
+static void build_config_json(char *buf, size_t cap, int force_refresh) {
     vf_config_t cfg;
     vf_status_t st;
     vf_config_get(&cfg);
     vf_status_get(&st);
 
     char esc_hk[160], esc_hw[1200], esc_mid[320], esc_mname[320], esc_scene[80], esc_theme[80];
-    char esc_text[1200], esc_err[600], esc_amic[320];
+    char esc_lpre[64], esc_lpid[160], esc_lurl[600], esc_lmod[160], esc_lkey[600], esc_lsty[64];
+    char probe_json[3072];
     json_escape(cfg.hotkey, esc_hk, sizeof(esc_hk));
     json_escape(cfg.hotwords, esc_hw, sizeof(esc_hw));
     json_escape(cfg.mic_device_id, esc_mid, sizeof(esc_mid));
     json_escape(cfg.mic_device_name, esc_mname, sizeof(esc_mname));
     json_escape(cfg.scene_preset[0] ? cfg.scene_preset : "custom", esc_scene, sizeof(esc_scene));
     json_escape(cfg.theme_preset[0] ? cfg.theme_preset : "aemeath_starlight", esc_theme, sizeof(esc_theme));
-    json_escape(st.last_text, esc_text, sizeof(esc_text));
-    json_escape(st.error_msg, esc_err, sizeof(esc_err));
-    json_escape(st.active_mic, esc_amic, sizeof(esc_amic));
+    json_escape(cfg.llm_preset[0] ? cfg.llm_preset : "zhipu", esc_lpre, sizeof(esc_lpre));
+    json_escape(cfg.llm_profile_id[0] ? cfg.llm_profile_id : "zhipu", esc_lpid, sizeof(esc_lpid));
+    json_escape(cfg.llm_endpoint, esc_lurl, sizeof(esc_lurl));
+    json_escape(cfg.llm_model, esc_lmod, sizeof(esc_lmod));
+    json_escape(cfg.llm_api_key, esc_lkey, sizeof(esc_lkey));
+    json_escape(cfg.llm_style[0] ? cfg.llm_style : "polish", esc_lsty, sizeof(esc_lsty));
+    format_last_probe_json(probe_json, sizeof(probe_json), &cfg, &st);
 
-    const char *st_name = (st.state == VF_STATE_LOADING)     ? "loading" :
-                          (st.state == VF_STATE_IDLE)        ? "idle" :
-                          (st.state == VF_STATE_RECORDING)   ? "recording" :
-                          (st.state == VF_STATE_RECOGNIZING) ? "recognizing" : "error";
-
-    vf_mic_device_t devs[24];
-    int ndev = mic_enumerate_devices(devs, 24);
+    ULONGLONG now_tick = GetTickCount64();
+    if (force_refresh || g_dev_tick == 0 || (now_tick - g_dev_tick) >= 10000ULL) {
+        g_dev_count = mic_enumerate_devices(g_dev_cache, 24);
+        g_dev_tick = now_tick;
+    }
     char devs_json[8192];
     size_t dj = 0;
     devs_json[dj++] = '[';
-    for (int i = 0; i < ndev; i++) {
+    for (int i = 0; i < g_dev_count; i++) {
         char eid[320], ename[320];
-        json_escape(devs[i].id, eid, sizeof(eid));
-        json_escape(devs[i].name, ename, sizeof(ename));
+        json_escape(g_dev_cache[i].id, eid, sizeof(eid));
+        json_escape(g_dev_cache[i].name, ename, sizeof(ename));
         if (i > 0 && dj + 2 < sizeof(devs_json)) devs_json[dj++] = ',';
         int n = snprintf(devs_json + dj, sizeof(devs_json) - dj,
                          "{\"id\":\"%s\",\"name\":\"%s\",\"isDefault\":%s}",
-                         eid, ename, devs[i].is_default ? "true" : "false");
+                         eid, ename, g_dev_cache[i].is_default ? "true" : "false");
         if (n < 0 || (size_t)n >= sizeof(devs_json) - dj) break;
         dj += (size_t)n;
     }
@@ -249,24 +327,22 @@ static void build_config_json(char *buf, size_t cap) {
         "\"scenePreset\":\"%s\","
         "\"themePreset\":\"%s\","
         "\"autoLaunchBroadcast\":%s,"
+        "\"idleUnloadMin\":%d,"
+        "\"autoStopMin\":%d,"
+        "\"logText\":%s,"
+        "\"cleanOral\":%s,"
+        "\"llmPolish\":%s,"
+        "\"llmPreset\":\"%s\","
+        "\"llmProfileId\":\"%s\","
+        "\"llmEndpoint\":\"%s\","
+        "\"llmModel\":\"%s\","
+        "\"llmApiKey\":\"%s\","
+        "\"llmStyle\":\"%s\","
+        "\"llmDisableThinking\":%s,"
+        "\"llmTimeoutMs\":%d,"
         "\"autostart\":%s,"
         "\"devices\":%s,"
-        "\"lastProbe\":{"
-            "\"state\":\"%s\","
-            "\"modelReady\":%s,"
-            "\"activeProvider\":\"%s\","
-            "\"modelEngine\":\"%s\","
-            "\"activeMic\":\"%s\","
-            "\"recording\":%s,"
-            "\"streaming\":%s,"
-            "\"sampleRate\":%d,"
-            "\"level\":%.5f,"
-            "\"hotkey\":\"%s\","
-            "\"lastText\":\"%s\","
-            "\"lastLatencyMs\":%d,"
-            "\"totalInjected\":%d,"
-            "\"error\":\"%s\""
-        "}"
+        "\"lastProbe\":%s"
         "}",
         cfg.enabled ? "true" : "false",
         esc_hk,
@@ -290,22 +366,22 @@ static void build_config_json(char *buf, size_t cap) {
         esc_scene,
         esc_theme,
         cfg.auto_launch_broadcast ? "true" : "false",
+        cfg.idle_unload_min,
+        cfg.auto_stop_min,
+        cfg.log_text ? "true" : "false",
+        cfg.clean_oral ? "true" : "false",
+        cfg.llm_polish ? "true" : "false",
+        esc_lpre,
+        esc_lpid,
+        esc_lurl,
+        esc_lmod,
+        esc_lkey,
+        esc_lsty,
+        cfg.llm_disable_thinking ? "true" : "false",
+        cfg.llm_timeout_ms,
         vf_get_autostart() ? "true" : "false",
         devs_json,
-        st_name,
-        st.model_ready ? "true" : "false",
-        st.active_provider,
-        st.active_engine[0] ? st.active_engine : cfg.model_engine,
-        esc_amic,
-        st.recording ? "true" : "false",
-        st.streaming ? "true" : "false",
-        st.sample_rate,
-        st.level,
-        esc_hk,
-        esc_text,
-        st.last_latency_ms,
-        st.total_injected,
-        esc_err);
+        probe_json);
 }
 
 static void handle_post_config(const char *body) {
@@ -344,7 +420,27 @@ static void handle_post_config(const char *body) {
         strncpy_s(cfg.theme_preset, sizeof(cfg.theme_preset), s, _TRUNCATE);
     }
     if (json_get_bool(body, "autoLaunchBroadcast", &b)) cfg.auto_launch_broadcast = b;
+    if (json_get_double(body, "idleUnloadMin", &d)) cfg.idle_unload_min = (int)(d + 0.5);
+    if (json_get_double(body, "autoStopMin", &d)) cfg.auto_stop_min = (int)(d + 0.5);
+    if (json_get_bool(body, "logText", &b)) cfg.log_text = b;
+    if (json_get_bool(body, "cleanOral", &b)) cfg.clean_oral = b;
+    if (json_get_bool(body, "llmPolish", &b)) cfg.llm_polish = b;
+    if (json_get_string(body, "llmPreset", s, sizeof(s)) && s[0]) strncpy_s(cfg.llm_preset, sizeof(cfg.llm_preset), s, _TRUNCATE);
+    if (json_get_string(body, "llmProfileId", s, sizeof(s)) && s[0]) strncpy_s(cfg.llm_profile_id, sizeof(cfg.llm_profile_id), s, _TRUNCATE);
+    if (json_get_string(body, "llmEndpoint", s, sizeof(s)) && s[0]) strncpy_s(cfg.llm_endpoint, sizeof(cfg.llm_endpoint), s, _TRUNCATE);
+    if (json_get_string(body, "llmModel", s, sizeof(s)) && s[0]) strncpy_s(cfg.llm_model, sizeof(cfg.llm_model), s, _TRUNCATE);
+    if (json_get_string(body, "llmApiKey", s, sizeof(s))) strncpy_s(cfg.llm_api_key, sizeof(cfg.llm_api_key), s, _TRUNCATE);
+    if (json_get_string(body, "llmStyle", s, sizeof(s)) && s[0]) strncpy_s(cfg.llm_style, sizeof(cfg.llm_style), s, _TRUNCATE);
+    if (json_get_bool(body, "llmDisableThinking", &b)) cfg.llm_disable_thinking = b;
+    if (json_get_double(body, "llmTimeoutMs", &d)) cfg.llm_timeout_ms = (int)(d + 0.5);
     if (json_get_bool(body, "autostart", &b)) vf_set_autostart(b);
+
+    if (cfg.idle_unload_min < 0) cfg.idle_unload_min = 0;
+    if (cfg.idle_unload_min > 60) cfg.idle_unload_min = 60;
+    if (cfg.auto_stop_min < 0) cfg.auto_stop_min = 0;
+    if (cfg.auto_stop_min > 60) cfg.auto_stop_min = 60;
+    if (cfg.llm_timeout_ms < 1000) cfg.llm_timeout_ms = 3000;
+    if (cfg.llm_timeout_ms > 8000) cfg.llm_timeout_ms = 8000;
 
     if (cfg.vad_threshold < 0.1f) cfg.vad_threshold = 0.1f;
     if (cfg.vad_threshold > 0.9f) cfg.vad_threshold = 0.9f;
@@ -448,14 +544,145 @@ static void handle_get_html(SOCKET s) {
     free(html);
 }
 
+static int has_plaintext_api_key(const char *json) {
+    static const char *KEY = "\"apiKey\"";
+    size_t klen = strlen(KEY);
+    const char *scan = json;
+    while (scan && (scan = strstr(scan, KEY)) != NULL) {
+        const char *p = scan + klen;
+        while (*p && isspace((unsigned char)*p)) p++;
+        if (*p == ':') {
+            p++;
+            while (*p && isspace((unsigned char)*p)) p++;
+            if (*p == '"' && p[1] != '"' && strncmp(p + 1, "dpapi:", 6) != 0) {
+                return 1;
+            }
+        }
+        scan += klen;
+    }
+    return 0;
+}
+
+static void migrate_profiles_file(void) {
+    wchar_t app_dir[MAX_PATH] = {0};
+    vf_get_app_dir_w(app_dir, MAX_PATH);
+    wchar_t path[MAX_PATH] = {0}, tmp[MAX_PATH] = {0};
+    swprintf_s(path, MAX_PATH, L"%s\\llm_profiles.json", app_dir);
+    swprintf_s(tmp, MAX_PATH, L"%s\\llm_profiles.json.tmp", app_dir);
+
+    FILE *f = _wfopen(path, L"rb");
+    if (!f) return;
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (sz <= 0 || sz > 262144) { fclose(f); return; }
+    char *buf = (char *)malloc((size_t)sz + 1);
+    if (!buf) { fclose(f); return; }
+    size_t got = fread(buf, 1, (size_t)sz, f);
+    fclose(f);
+    buf[got] = '\0';
+
+    if (has_plaintext_api_key(buf)) {
+        char *enc = vf_secret_transform_json_keys(buf, 1);
+        if (enc) {
+            FILE *wf = _wfopen(tmp, L"wb");
+            if (wf) {
+                fwrite(enc, 1, strlen(enc), wf);
+                fclose(wf);
+                MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING);
+                vf_log(2, "[http] migrated llm_profiles.json plaintext API keys to DPAPI");
+            }
+            SecureZeroMemory(enc, strlen(enc));
+            free(enc);
+        }
+    }
+    SecureZeroMemory(buf, got);
+    free(buf);
+}
+
+static void handle_get_llm_profiles(SOCKET s) {
+    wchar_t app_dir[MAX_PATH] = {0};
+    vf_get_app_dir_w(app_dir, MAX_PATH);
+    wchar_t path[MAX_PATH] = {0};
+    swprintf_s(path, MAX_PATH, L"%s\\llm_profiles.json", app_dir);
+
+    FILE *f = _wfopen(path, L"rb");
+    if (!f) {
+        const char *empty = "[]";
+        send_response(s, "200 OK", "application/json; charset=utf-8", empty, strlen(empty));
+        return;
+    }
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (sz <= 0 || sz > 262144) {
+        fclose(f);
+        const char *empty = "[]";
+        send_response(s, "200 OK", "application/json; charset=utf-8", empty, strlen(empty));
+        return;
+    }
+    char *buf = (char *)malloc((size_t)sz + 1);
+    if (!buf) { fclose(f); return; }
+    size_t got = fread(buf, 1, (size_t)sz, f);
+    fclose(f);
+    buf[got] = '\0';
+
+    char *plain = vf_secret_transform_json_keys(buf, 0);
+    if (plain) {
+        send_response(s, "200 OK", "application/json; charset=utf-8", plain, strlen(plain));
+        SecureZeroMemory(plain, strlen(plain));
+        free(plain);
+    } else {
+        send_response(s, "200 OK", "application/json; charset=utf-8", buf, got);
+    }
+    SecureZeroMemory(buf, got);
+    free(buf);
+}
+
+static void handle_post_llm_profiles(SOCKET s, const char *body) {
+    const char *p = body ? body : "";
+    while (*p && isspace((unsigned char)*p)) p++;
+    size_t len = strlen(p);
+    if (len == 0 || len > 131072 || (*p != '[' && *p != '{')) {
+        const char *bad = "{\"ok\":false,\"error\":\"invalid json\"}";
+        send_response(s, "400 Bad Request", "application/json", bad, strlen(bad));
+        return;
+    }
+    wchar_t app_dir[MAX_PATH] = {0};
+    vf_get_app_dir_w(app_dir, MAX_PATH);
+    wchar_t path[MAX_PATH] = {0}, tmp[MAX_PATH] = {0};
+    swprintf_s(path, MAX_PATH, L"%s\\llm_profiles.json", app_dir);
+    swprintf_s(tmp, MAX_PATH, L"%s\\llm_profiles.json.tmp", app_dir);
+
+    char *enc = vf_secret_transform_json_keys(p, 1);
+    const char *to_write = enc ? enc : p;
+    size_t wlen = strlen(to_write);
+
+    FILE *f = _wfopen(tmp, L"wb");
+    if (!f) {
+        if (enc) { SecureZeroMemory(enc, wlen); free(enc); }
+        const char *err = "{\"ok\":false,\"error\":\"write failed\"}";
+        send_response(s, "500 Internal Server Error", "application/json", err, strlen(err));
+        return;
+    }
+    fwrite(to_write, 1, wlen, f);
+    fclose(f);
+    if (enc) { SecureZeroMemory(enc, wlen); free(enc); }
+    MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING);
+    const char *ok = "{\"ok\":true}";
+    send_response(s, "200 OK", "application/json", ok, strlen(ok));
+}
+
 static void handle_client(SOCKET c) {
-    DWORD tv = 2000;
+    DWORD tv = 3000;
     setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, (const char *)&tv, sizeof(tv));
 
-    char req[16384];
+    const int req_cap = 131072;
+    char *req = (char *)malloc((size_t)req_cap);
+    if (!req) { closesocket(c); return; }
     int total = 0;
-    while (total < (int)sizeof(req) - 1) {
-        int n = recv(c, req + total, (int)sizeof(req) - 1 - total, 0);
+    while (total < req_cap - 1) {
+        int n = recv(c, req + total, req_cap - 1 - total, 0);
         if (n <= 0) break;
         total += n;
         req[total] = '\0';
@@ -476,11 +703,12 @@ static void handle_client(SOCKET c) {
             if (body_got >= content_len) break;
         }
     }
-    if (total <= 0) { closesocket(c); return; }
+    if (total <= 0) { free(req); closesocket(c); return; }
     req[total] = '\0';
 
     char method[16] = {0}, target[512] = {0};
     if (sscanf(req, "%15s %511s", method, target) != 2) {
+        free(req);
         closesocket(c);
         return;
     }
@@ -494,10 +722,12 @@ static void handle_client(SOCKET c) {
         if (!strstr(target, expect)) {
             const char *msg = "Forbidden";
             send_response(c, "403 Forbidden", "text/plain", msg, strlen(msg));
+            free(req);
             closesocket(c);
             return;
         }
         handle_get_html(c);
+        free(req);
         closesocket(c);
         return;
     }
@@ -505,12 +735,14 @@ static void handle_client(SOCKET c) {
     if (!strcmp(method, "GET") &&
         (!strcmp(target, "/favicon.ico") || strncmp(target, "/favicon.ico?", 13) == 0)) {
         serve_app_file(c, L"auramic.ico", "image/x-icon");
+        free(req);
         closesocket(c);
         return;
     }
     if (!strcmp(method, "GET") &&
         (!strcmp(target, "/icon.png") || strncmp(target, "/icon.png?", 10) == 0)) {
         serve_app_file(c, L"auramic-icon-256.png", "image/png");
+        free(req);
         closesocket(c);
         return;
     }
@@ -521,6 +753,7 @@ static void handle_client(SOCKET c) {
             "\"display\":\"standalone\",\"icons\":[{\"src\":\"/icon.png?v=220\","
             "\"sizes\":\"256x256\",\"type\":\"image/png\"}]}";
         send_response(c, "200 OK", "application/manifest+json; charset=utf-8", mf, strlen(mf));
+        free(req);
         closesocket(c);
         return;
     }
@@ -529,25 +762,41 @@ static void handle_client(SOCKET c) {
         if (!header_matches_token(req)) {
             const char *msg = "{\"ok\":false,\"error\":\"forbidden\"}";
             send_response(c, "403 Forbidden", "application/json", msg, strlen(msg));
+            free(req);
             closesocket(c);
             return;
         }
 
-        if (!strcmp(method, "GET") && !strcmp(target, "/api/config")) {
-            char *json = (char *)malloc(16384);
+        if (!strcmp(method, "GET") &&
+            (!strcmp(target, "/api/status") || strncmp(target, "/api/status?", 12) == 0)) {
+            char *json = (char *)malloc(4096);
             if (json) {
-                build_config_json(json, 16384);
+                build_status_json(json, 4096);
                 send_response(c, "200 OK", "application/json; charset=utf-8", json, strlen(json));
                 free(json);
             }
-        } else if (!strcmp(method, "POST") && !strcmp(target, "/api/config")) {
+        } else if (!strcmp(method, "GET") &&
+                   (!strcmp(target, "/api/config") || strncmp(target, "/api/config?", 12) == 0)) {
+            int force_refresh = (strstr(target, "refresh=1") != NULL);
+            char *json = (char *)malloc(16384);
+            if (json) {
+                build_config_json(json, 16384, force_refresh);
+                send_response(c, "200 OK", "application/json; charset=utf-8", json, strlen(json));
+                free(json);
+            }
+        } else if (!strcmp(method, "POST") &&
+                   (!strcmp(target, "/api/config") || strncmp(target, "/api/config?", 12) == 0)) {
             handle_post_config(body);
             char *json = (char *)malloc(16384);
             if (json) {
-                build_config_json(json, 16384);
+                build_config_json(json, 16384, 0);
                 send_response(c, "200 OK", "application/json; charset=utf-8", json, strlen(json));
                 free(json);
             }
+        } else if (!strcmp(method, "GET") && !strcmp(target, "/api/llm-profiles")) {
+            handle_get_llm_profiles(c);
+        } else if (!strcmp(method, "POST") && !strcmp(target, "/api/llm-profiles")) {
+            handle_post_llm_profiles(c, body);
         } else if (!strcmp(method, "POST") && !strcmp(target, "/api/action")) {
             char act[64] = {0};
             json_get_string(body, "action", act, sizeof(act));
@@ -557,7 +806,7 @@ static void handle_client(SOCKET c) {
                 if (vf_apply_scene_preset(preset)) {
                     char *json = (char *)malloc(16384);
                     if (json) {
-                        build_config_json(json, 16384);
+                        build_config_json(json, 16384, 0);
                         send_response(c, "200 OK", "application/json; charset=utf-8", json, strlen(json));
                         free(json);
                     }
@@ -571,7 +820,7 @@ static void handle_client(SOCKET c) {
                 if (vf_apply_theme_preset(theme)) {
                     char *json = (char *)malloc(16384);
                     if (json) {
-                        build_config_json(json, 16384);
+                        build_config_json(json, 16384, 0);
                         send_response(c, "200 OK", "application/json; charset=utf-8", json, strlen(json));
                         free(json);
                     }
@@ -579,11 +828,73 @@ static void handle_client(SOCKET c) {
                     const char *bad = "{\"ok\":false,\"error\":\"unknown theme\"}";
                     send_response(c, "400 Bad Request", "application/json", bad, strlen(bad));
                 }
+            } else if (!strcmp(act, "fetch_models")) {
+                vf_config_t cur;
+                vf_config_get(&cur);
+                char ep[512] = {0}, key[512] = {0};
+                if (!json_get_string(body, "llmEndpoint", ep, sizeof(ep)) || !ep[0])
+                    strncpy_s(ep, sizeof(ep), cur.llm_endpoint, _TRUNCATE);
+                if (!json_get_string(body, "llmApiKey", key, sizeof(key)))
+                    strncpy_s(key, sizeof(key), cur.llm_api_key, _TRUNCATE);
+                char *arr = (char *)malloc(32768);
+                char *resp = (char *)malloc(36864);
+                char err_txt[256] = {0};
+                int ms = 0;
+                if (arr && resp) {
+                    int ok = llm_fetch_models(ep, key, arr, 32768, &ms, err_txt, sizeof(err_txt));
+                    char esc_e[512];
+                    json_escape(err_txt, esc_e, sizeof(esc_e));
+                    snprintf(resp, 36864,
+                             "{\"ok\":%s,\"models\":%s,\"latencyMs\":%d,\"error\":\"%s\"}",
+                             ok ? "true" : "false", arr, ms, esc_e);
+                    send_response(c, "200 OK", "application/json; charset=utf-8", resp, strlen(resp));
+                }
+                free(arr);
+                free(resp);
+            } else if (!strcmp(act, "test_llm")) {
+                vf_config_t test_cfg;
+                vf_config_get(&test_cfg);
+                char ts[512];
+                int tb = 0;
+                double td = 0.0;
+                if (json_get_string(body, "llmEndpoint", ts, sizeof(ts)) && ts[0])
+                    strncpy_s(test_cfg.llm_endpoint, sizeof(test_cfg.llm_endpoint), ts, _TRUNCATE);
+                if (json_get_string(body, "llmModel", ts, sizeof(ts)) && ts[0])
+                    strncpy_s(test_cfg.llm_model, sizeof(test_cfg.llm_model), ts, _TRUNCATE);
+                if (json_get_string(body, "llmApiKey", ts, sizeof(ts)))
+                    strncpy_s(test_cfg.llm_api_key, sizeof(test_cfg.llm_api_key), ts, _TRUNCATE);
+                if (json_get_string(body, "llmStyle", ts, sizeof(ts)) && ts[0])
+                    strncpy_s(test_cfg.llm_style, sizeof(test_cfg.llm_style), ts, _TRUNCATE);
+                if (json_get_bool(body, "llmDisableThinking", &tb))
+                    test_cfg.llm_disable_thinking = tb;
+                if (json_get_double(body, "llmTimeoutMs", &td)) {
+                    test_cfg.llm_timeout_ms = (int)(td + 0.5);
+                    if (test_cfg.llm_timeout_ms < 1000) test_cfg.llm_timeout_ms = 3000;
+                    if (test_cfg.llm_timeout_ms > 8000) test_cfg.llm_timeout_ms = 8000;
+                }
+                char sample[1024] = "呃，那个就是说，我我明天可能要去去公司开个会，然后然后把那个PPT发给你";
+                char custom_in[1024] = {0};
+                if (json_get_string(body, "text", custom_in, sizeof(custom_in)) && custom_in[0]) {
+                    strncpy_s(sample, sizeof(sample), custom_in, _TRUNCATE);
+                }
+                char out_txt[2048] = {0}, err_txt[256] = {0};
+                int ms = 0;
+                int ok = llm_polish_text(&test_cfg, sample, out_txt, sizeof(out_txt),
+                                         &ms, err_txt, sizeof(err_txt));
+                char esc_in[1536], esc_out[2048], esc_e[512], resp[4608];
+                json_escape(sample, esc_in, sizeof(esc_in));
+                json_escape(out_txt, esc_out, sizeof(esc_out));
+                json_escape(err_txt, esc_e, sizeof(esc_e));
+                snprintf(resp, sizeof(resp),
+                         "{\"ok\":%s,\"input\":\"%s\",\"output\":\"%s\",\"latencyMs\":%d,\"error\":\"%s\"}",
+                         ok ? "true" : "false", esc_in, esc_out, ms, esc_e);
+                send_response(c, "200 OK", "application/json; charset=utf-8", resp, strlen(resp));
             } else {
                 if (!strcmp(act, "toggle")) vf_toggle_recording("panel_btn");
                 else if (!strcmp(act, "show_float")) vf_request_menu_config("showFloat", "true");
                 else if (!strcmp(act, "reset_pos")) float_ui_reset_position();
                 else if (!strcmp(act, "reload_model")) asr_request_reload();
+                else if (!strcmp(act, "unload_model")) asr_request_unload();
                 else if (!strcmp(act, "quit")) vf_request_quit();
                 const char *ok = "{\"ok\":true}";
                 send_response(c, "200 OK", "application/json", ok, strlen(ok));
@@ -592,12 +903,14 @@ static void handle_client(SOCKET c) {
             const char *nf = "{\"ok\":false,\"error\":\"not found\"}";
             send_response(c, "404 Not Found", "application/json", nf, strlen(nf));
         }
+        free(req);
         closesocket(c);
         return;
     }
 
     const char *nf = "Not Found";
     send_response(c, "404 Not Found", "text/plain", nf, strlen(nf));
+    free(req);
     closesocket(c);
 }
 
@@ -665,6 +978,7 @@ int settings_http_start(void) {
         return 0;
     }
     vf_log(2, "[http] settings server listening on http://127.0.0.1:%d/", g_port);
+    migrate_profiles_file();
     return 1;
 }
 

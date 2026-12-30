@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AuraMic Voice</title>
-<link rel="icon" type="image/png" sizes="256x256" href="/icon.png?v=220">
-<link rel="shortcut icon" href="/favicon.ico?v=220">
+<link rel="icon" type="image/png" sizes="256x256" href="/icon.png?v=240">
+<link rel="shortcut icon" href="/favicon.ico?v=240">
 <link rel="manifest" href="/manifest.webmanifest">
 <style>
   :root{
@@ -43,12 +43,16 @@
   html{background:transparent;color-scheme:dark light}
   ::-webkit-scrollbar{width:6px;height:6px}
   ::-webkit-scrollbar-track{background:transparent}
-  ::-webkit-scrollbar-thumb{background:rgba(148,163,184,.36);border-radius:999px}
+  ::-webkit-scrollbar-thumb{background:rgba(148,163,184,.34);border-radius:999px}
   ::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.58)}
   body{
-    margin:0;padding:12px 14px;background:var(--bg);color:var(--txt);
+    margin:0;padding:14px 16px 76px;background:var(--bg);color:var(--txt);
     font-family:"SF Pro Display","SF Pro Text","PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;
     font-size:13px;line-height:1.45;-webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  .app-shell{
+    width:100%;max-width:860px;margin:0 auto;min-width:0;
   }
   body.standalone{
     background:
@@ -57,28 +61,26 @@
       #0a0e18;
     min-height:100vh;
   }
-  @media (prefers-color-scheme: light){
-    body.standalone{
-      background:
-        radial-gradient(ellipse 90% 60% at 88% 0%, rgba(56,189,248,.14), transparent 58%),
-        radial-gradient(ellipse 70% 60% at 5% 100%, rgba(99,102,241,.10), transparent 60%),
-        #eef3fb;
-    }
-  }
   .standalone-only{display:none}
   body.standalone .standalone-only{display:block}
-  body.standalone .theme-switch.standalone-only{display:inline-flex}
+  body.standalone .theme-switch.standalone-only,
+  body.standalone .util-bar.standalone-only,
+  body.standalone .btn.standalone-only{display:inline-flex}
+  body.standalone .util-bar.standalone-only{display:flex}
+  body.standalone .row.standalone-only{display:flex}
+
   /* Aemeath Dual Dark Palettes (always dark in standalone regardless of OS theme) */
   body.standalone[data-theme="aemeath_starlight"],
   body.standalone:not([data-theme]){
-    --card: rgba(22, 17, 34, 0.82);
-    --card2: rgba(13, 10, 22, 0.68);
+    --card: rgba(22, 17, 34, 0.84);
+    --card2: rgba(13, 10, 22, 0.72);
     --line: rgba(255, 196, 224, 0.18);
     --sheen: linear-gradient(155deg, rgba(255,190,225,0.10) 0%, rgba(255,255,255,0.015) 48%, rgba(250,204,100,0.045) 100%);
-    --shadow: inset 0 1px 0 rgba(255,214,234,0.26), 0 10px 30px rgba(0,0,0,0.44);
+    --shadow: inset 0 1px 0 rgba(255,214,234,0.24), 0 8px 26px rgba(0,0,0,0.42);
     --txt: #faf5ff;
     --dim: #cbb6d4;
     --accent: #ff6fa9;
+    --accent-soft: rgba(255, 111, 169, 0.20);
     --ok: #4ade80;
     --warn: #fbbf24;
     --err: #ff4f7e;
@@ -86,7 +88,8 @@
     --scene-active-bg: rgba(255, 111, 169, 0.18);
     --scene-active-grad: linear-gradient(145deg, rgba(255,126,182,0.24) 0%, rgba(168,85,247,0.09) 58%, rgba(250,204,21,0.10) 100%);
     --scene-active-bd: rgba(255, 146, 196, 0.86);
-    --scene-active-ring: rgba(255, 126, 182, 0.28);
+    --scene-active-ring: rgba(255, 126, 182, 0.26);
+    --footer-bg: rgba(13, 10, 22, 0.86);
     background:
       radial-gradient(ellipse 88% 58% at 90% 0%, rgba(255,111,169,.20), transparent 56%),
       radial-gradient(ellipse 72% 55% at 6% 100%, rgba(250,204,21,.10), transparent 60%),
@@ -95,14 +98,15 @@
     color-scheme: dark;
   }
   body.standalone[data-theme="aemeath_mecha"]{
-    --card: rgba(25, 21, 26, 0.84);
-    --card2: rgba(15, 13, 17, 0.72);
+    --card: rgba(25, 21, 26, 0.86);
+    --card2: rgba(15, 13, 17, 0.74);
     --line: rgba(255, 214, 170, 0.18);
     --sheen: linear-gradient(155deg, rgba(255,188,124,0.10) 0%, rgba(255,255,255,0.015) 48%, rgba(251,113,133,0.04) 100%);
-    --shadow: inset 0 1px 0 rgba(255,224,186,0.24), 0 10px 30px rgba(0,0,0,0.46);
+    --shadow: inset 0 1px 0 rgba(255,224,186,0.22), 0 8px 26px rgba(0,0,0,0.44);
     --txt: #fff7ed;
     --dim: #cbb8a8;
     --accent: #ff8a3d;
+    --accent-soft: rgba(255, 138, 61, 0.20);
     --ok: #4ade80;
     --warn: #fbbf24;
     --err: #ff5a52;
@@ -110,7 +114,8 @@
     --scene-active-bg: rgba(255, 138, 61, 0.18);
     --scene-active-grad: linear-gradient(145deg, rgba(255,152,72,0.24) 0%, rgba(244,63,94,0.08) 62%, rgba(250,204,21,0.10) 100%);
     --scene-active-bd: rgba(255, 168, 92, 0.86);
-    --scene-active-ring: rgba(255, 138, 61, 0.28);
+    --scene-active-ring: rgba(255, 138, 61, 0.26);
+    --footer-bg: rgba(16, 13, 18, 0.88);
     background:
       radial-gradient(ellipse 88% 58% at 90% 0%, rgba(255,138,61,.20), transparent 56%),
       radial-gradient(ellipse 72% 55% at 6% 100%, rgba(244,63,94,.12), transparent 60%),
@@ -118,6 +123,7 @@
       #0c0b0f;
     color-scheme: dark;
   }
+
   .header-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:2px}
   .theme-switch{
     align-items:center;gap:3px;padding:3px;border-radius:999px;
@@ -133,129 +139,288 @@
   }
   .theme-pill-btn .swatch{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
   .theme-pill-btn.active{
-    color:var(--txt);background:rgba(255,255,255,.12);
+    color:var(--txt);background:var(--accent-soft, rgba(255,255,255,.14));
     box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 2px 8px rgba(0,0,0,.28);
   }
-  body.standalone[data-theme="aemeath_starlight"] .theme-pill-btn.active{background:rgba(255,111,169,.24)}
-  body.standalone[data-theme="aemeath_mecha"] .theme-pill-btn.active{background:rgba(255,138,61,.24)}
   .theme-pill-btn:hover{color:var(--txt)}
-  h1{font-size:20px;margin:0 0 2px;font-weight:800;letter-spacing:.2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+  h1{font-size:19px;margin:0 0 2px;font-weight:800;letter-spacing:.2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .brand{background:var(--brand);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .sub{color:var(--dim);font-size:12px;margin-bottom:14px}
+  .sub{color:var(--dim);font-size:11.5px;margin-bottom:8px}
+  .util-bar{
+    align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;
+  }
   .badge{display:inline-block;font-size:10.5px;padding:2px 9px;border-radius:999px;font-weight:600;border:1px solid var(--line)}
   .badge.gpu{background:rgba(48,209,88,.18);color:var(--ok)}
-  .badge.cpu{background:rgba(255,214,10,.18);color:var(--warn)}
+  .badge.cpu{background:rgba(255,214,10,.16);color:var(--warn)}
   .badge.err{background:rgba(255,69,58,.18);color:var(--err)}
+  .badge.accent{background:var(--accent-soft, rgba(10,132,255,.18));color:var(--txt);border-color:var(--scene-active-bd, var(--line))}
+
+  /* Collapsible Liquid Glass Accordion Cards */
   .card{
     background-color:var(--card);background-image:var(--sheen);
-    border:1px solid var(--line);border-radius:20px;padding:15px 17px;margin-bottom:13px;
-    box-shadow:var(--shadow);
+    border:1px solid var(--line);border-radius:20px;margin-bottom:12px;
+    box-shadow:var(--shadow);overflow:visible;
+    transition:border-color .18s;min-width:0;
   }
-  .card h2{font-size:13px;font-weight:700;margin:0 0 10px;color:var(--txt);display:flex;align-items:center;gap:7px}
-  .card h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
-  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid rgba(128,138,158,.12)}
+  .card-head{
+    display:flex;align-items:center;gap:9px;padding:13px 18px;
+    cursor:pointer;user-select:none;transition:background-color .15s;
+    border-radius:20px;min-width:0;
+  }
+  .card-head:hover{background:rgba(255,255,255,.035)}
+  .card-head .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:0 0 auto}
+  .card-title{
+    font-size:13.2px;font-weight:700;color:var(--txt);
+    flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .card-summary{
+    margin-left:auto;font-size:10.6px;font-weight:600;padding:2.5px 9px;border-radius:999px;
+    background:var(--card2);border:1px solid var(--line);color:var(--dim);
+    flex:0 1 auto;min-width:0;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .card-chevron{
+    width:18px;height:18px;flex:0 0 auto;color:var(--dim);
+    display:inline-flex;align-items:center;justify-content:center;
+    font-size:16px;font-weight:700;line-height:1;transition:transform .2s cubic-bezier(.22,1,.36,1);
+  }
+  .card.collapsed .card-chevron{transform:rotate(-90deg)}
+  .card-body{padding:4px 18px 15px;border-top:1px solid rgba(128,138,158,.12);min-width:0}
+  .card.collapsed .card-body{display:none}
+
+  /* Fluid iOS 26 / iPadOS 26 Adaptive Form Rows */
+  .row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px 16px;
+    padding:9px 0;border-bottom:1px solid rgba(128,138,158,.10);min-width:0;
+  }
   .row:last-child{border-bottom:none}
-  .row label{color:var(--dim);flex:1;font-weight:500}
-  input[type=text],input[type=number],select{
-    background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);
-    padding:6px 10px;font-size:12.5px;min-width:185px;text-align:right;outline:none;
-    backdrop-filter:blur(12px);
+  .row > label:not(.switch){
+    color:var(--dim);flex:1 1 38%;min-width:0;font-weight:500;font-size:12.4px;line-height:1.35;
   }
-  input[type=text].left,select{text-align:left}
-  input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(10,132,255,.22)}
-  input[type=range]{width:180px;accent-color:var(--accent)}
+  .row-control{
+    display:flex;align-items:center;justify-content:flex-end;gap:8px;
+    flex:0 1 60%;min-width:0;max-width:480px;width:100%;
+  }
+  .row.row-toggle{flex-wrap:nowrap}
+  .row.row-toggle > label:not(.switch){flex:1 1 auto;min-width:0;cursor:pointer;user-select:none}
+  input[type=text],input[type=password],input[type=number],select{
+    background:var(--card2);border:1px solid var(--line);border-radius:11px;color:var(--txt);
+    padding:6.5px 10px;font-size:12.2px;font-family:inherit;outline:none;
+    flex:1 1 auto;width:100%;min-width:0;max-width:100%;
+    overflow:hidden;text-overflow:ellipsis;
+  }
+  input[type=number]{text-align:right}
+  input[type=text].left,input[type=password].left,select{text-align:left}
+  select option{background:#151221;color:#faf5ff}
+  input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(255,111,169,.20)}
+  input[type=range]{flex:1 1 auto;width:100%;min-width:120px;max-width:280px;accent-color:var(--accent)}
+
   /* Apple-style toggle switch */
-  .switch{position:relative;width:44px;height:26px;flex:0 0 auto}
-  .switch input{opacity:0;width:0;height:0}
-  .slider{position:absolute;inset:0;background:rgba(128,138,158,.30);border-radius:13px;transition:.2s cubic-bezier(.22,1,.36,1);cursor:pointer}
-  .slider:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,.22);transition:.2s cubic-bezier(.22,1,.36,1)}
+  .switch{display:inline-block;position:relative;width:42px;height:24px;flex:0 0 auto;cursor:pointer;user-select:none}
+  .switch input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:2}
+  .slider{position:absolute;inset:0;background:rgba(128,138,158,.30);border-radius:12px;transition:.2s cubic-bezier(.22,1,.36,1);cursor:pointer;pointer-events:none}
+  .slider:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,.22);transition:.2s cubic-bezier(.22,1,.36,1)}
   .switch input:checked + .slider{background:var(--ok)}
   .switch input:checked + .slider:before{transform:translateX(18px)}
+  .switch input:focus-visible + .slider{box-shadow:0 0 0 2px var(--accent)}
+
   .btn{
-    background:var(--accent);color:#fff;border:none;border-radius:999px;padding:6px 12px;
-    font-size:12px;font-weight:600;cursor:pointer;transition:.16s cubic-bezier(.22,1,.36,1);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.32), 0 4px 12px rgba(10,132,255,.28);
-    white-space:nowrap;
+    display:inline-flex;align-items:center;justify-content:center;gap:4px;
+    background:var(--accent);color:#fff;border:none;border-radius:999px;padding:5.5px 11px;
+    font-size:11.6px;font-weight:600;cursor:pointer;transition:.15s cubic-bezier(.22,1,.36,1);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 4px 12px rgba(0,0,0,.22);
+    white-space:nowrap;font-family:inherit;
   }
   .btn:hover{filter:brightness(1.08)}
   .btn:active{transform:scale(.96)}
-  .btn.ghost{background:var(--card2);border:1px solid var(--line);color:var(--txt);box-shadow:inset 0 1px 0 rgba(255,255,255,.20)}
-  .status-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}
-  .stat{display:flex;align-items:center;gap:8px;font-size:12.5px}
-  .stat .k{color:var(--dim);min-width:66px}
-  .led{width:9px;height:9px;border-radius:50%;background:rgba(128,138,158,.45);flex:0 0 auto}
-  .led.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
-  .led.rec{background:var(--err);box-shadow:0 0 8px var(--err)}
-  .led.load{background:var(--warn);box-shadow:0 0 8px var(--warn)}
-  .meter{height:7px;background:rgba(128,138,158,.20);border-radius:999px;overflow:hidden;margin-top:10px}
-  .meter .fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--ok),var(--accent),var(--err));transition:width .08s linear}
-  .last-box{
-    margin-top:10px;background:var(--card2);border:1px solid var(--line);border-radius:12px;
-    padding:9px 11px;font-size:12.5px;min-height:38px;color:var(--txt);word-break:break-all;
-  }
-  .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-  .cap{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:12px;font-weight:700}
-  .cap.rec{animation:pulse 1s infinite;border-color:var(--accent);color:var(--accent)}
-  @keyframes pulse{50%{opacity:.55}}
-  .hint{color:var(--dim);font-size:11.5px;margin-top:6px;line-height:1.5}
-  .footer{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:8px}
-  #msg{font-size:12px;margin-right:auto;font-weight:500}
-  /* One-click Scene Preset 2x2 iOS 26 Liquid Glass Cards */
-  .scene-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:2px}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn.ghost{background:var(--card2);border:1px solid var(--line);color:var(--txt);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+  .btn.sm{padding:3.5px 8.5px;font-size:10.8px}
+  .btn.danger{background:rgba(255,79,126,.16);border:1px solid rgba(255,79,126,.42);color:#ff8ea8;box-shadow:none}
+
+  /* One-click Scene Preset 2x2 Grid */
+  .scene-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
   .scene-btn{
     position:relative;text-align:left;cursor:pointer;color:var(--txt);
-    background-color:rgba(12,18,30,.58);
-    background-image:linear-gradient(155deg,rgba(255,255,255,.09) 0%,rgba(255,255,255,.01) 55%,rgba(255,255,255,.04) 100%);
-    border:1px solid var(--line);border-radius:16px;padding:11px 12px;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 4px 14px rgba(0,0,0,.22);
-    transition:transform .16s cubic-bezier(.22,1,.36,1), border-color .18s, background-color .18s, box-shadow .18s;
+    background-color:rgba(12,18,30,.52);
+    background-image:linear-gradient(155deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,.01) 55%,rgba(255,255,255,.03) 100%);
+    border:1px solid var(--line);border-radius:14px;padding:10px 11px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 3px 12px rgba(0,0,0,.20);
+    transition:transform .15s, border-color .18s, background-color .18s, box-shadow .18s;
     font-family:inherit;
   }
-  .scene-btn:hover{
-    border-color:rgba(10,132,255,.55);
-    background-color:rgba(18,28,48,.74);
-  }
+  .scene-btn:hover{border-color:var(--scene-active-bd, var(--accent))}
   .scene-btn:active{transform:scale(.97)}
   .scene-btn.active{
     border-color:var(--scene-active-bd, rgba(56,189,248,.88));
     background-color:var(--scene-active-bg, rgba(10,132,255,.22));
-    background-image:var(--scene-active-grad, linear-gradient(145deg,rgba(56,189,248,.22) 0%,rgba(10,132,255,.08) 60%,rgba(99,102,241,.14) 100%));
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.40), 0 0 0 1px var(--scene-active-ring, rgba(56,189,248,.32)), 0 6px 20px rgba(0,0,0,.28);
+    background-image:var(--scene-active-grad, none);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.36), 0 0 0 1px var(--scene-active-ring, transparent), 0 5px 16px rgba(0,0,0,.26);
   }
-  .scene-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}
-  .scene-title{font-size:13.5px;font-weight:700;color:var(--txt);letter-spacing:.1px}
+  .scene-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px}
+  .scene-title{font-size:13px;font-weight:700;color:var(--txt)}
   .scene-cur{
-    display:none;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;
-    background:rgba(48,209,88,.22);color:var(--ok);border:1px solid rgba(48,209,88,.45);
-    white-space:nowrap;
+    display:none;font-size:9.8px;font-weight:700;padding:1px 6.5px;border-radius:999px;
+    background:rgba(74,222,128,.20);color:var(--ok);border:1px solid rgba(74,222,128,.45);
   }
   .scene-btn.active .scene-cur{display:inline-block}
-  .scene-desc{font-size:11.2px;color:var(--dim);line-height:1.35}
-  .scene-meta{font-size:10.5px;color:var(--dim);opacity:.82;margin-top:4px;font-weight:500}
-  .scene-state-pill{
-    margin-left:auto;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;
-    background:var(--card2);border:1px solid var(--line);color:var(--dim);
+  .scene-desc{font-size:11px;color:var(--dim);line-height:1.3}
+  .scene-meta{font-size:10px;color:var(--dim);opacity:.82;margin-top:3px;font-weight:500}
+
+  /* Categorized LLM Profile Quick-Switch Chips */
+  .prof-bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 9px}
+  .prof-chip{
+    display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;
+    padding:6px 10px;border-radius:12px;cursor:pointer;text-align:left;
+    background:var(--card2);border:1px solid var(--line);color:var(--txt);
+    font-family:inherit;transition:border-color .16s, background-color .16s, box-shadow .16s;
   }
-  @media (prefers-color-scheme: light){
-    .scene-btn{
-      background-color:rgba(255,255,255,.68);
-      background-image:linear-gradient(155deg,rgba(255,255,255,.86) 0%,rgba(255,255,255,.28) 55%,rgba(255,255,255,.52) 100%);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.95), 0 0 0 1px rgba(15,23,42,.05), 0 4px 12px rgba(15,23,42,.06);
+  .prof-chip:hover{border-color:var(--scene-active-bd, var(--accent))}
+  .prof-chip.active{
+    background:var(--scene-active-bg, rgba(255,111,169,.18));
+    background-image:var(--scene-active-grad, none);
+    border-color:var(--scene-active-bd, var(--accent));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 0 0 1px var(--scene-active-ring, transparent);
+  }
+  .prof-chip .pc-top{display:flex;align-items:center;gap:5px;font-size:11.6px;font-weight:700}
+  .prof-chip .pc-dot{width:6px;height:6px;border-radius:50%;background:rgba(148,163,184,.45)}
+  .prof-chip .pc-dot.has-key{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+  .prof-chip .pc-sub{font-size:9.8px;color:var(--dim);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .prof-add{
+    display:inline-flex;align-items:center;justify-content:center;
+    padding:6px 11px;border-radius:12px;cursor:pointer;
+    background:transparent;border:1px dashed var(--line);color:var(--dim);
+    font-size:11.4px;font-weight:600;font-family:inherit;
+  }
+  .prof-add:hover{color:var(--txt);border-color:var(--accent)}
+
+  .prof-editor{
+    background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.09);
+    border-radius:15px;padding:10px 14px;margin-top:6px;min-width:0;
+  }
+  .inline-group{
+    display:flex;align-items:center;gap:6px;
+    flex:0 1 60%;min-width:0;max-width:480px;width:100%;
+  }
+  .inline-group > input,
+  .inline-group > select{
+    flex:1 1 auto;width:0;min-width:0;max-width:100%;
+  }
+  .inline-group > .btn{flex:0 0 auto;flex-shrink:0}
+
+  /* Filterable & Reorderable Model Picker Drawer */
+  .model-drawer{
+    margin-top:8px;background:var(--card2);border:1px solid var(--line);
+    border-radius:12px;padding:8px 9px;min-width:0;
+  }
+  .model-guide{
+    font-size:10.6px;line-height:1.4;color:var(--txt);opacity:.88;
+    background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);
+    border-radius:8px;padding:5px 8px;margin-bottom:7px;
+  }
+  .model-filter-row{display:flex;gap:5px;align-items:center;margin-bottom:7px;flex-wrap:wrap}
+  .model-filter-row input{flex:1 1 130px;min-width:110px;width:auto;padding:4.5px 9px;font-size:11.4px;text-align:left}
+  .mchip{
+    border:1px solid var(--line);background:transparent;color:var(--dim);
+    border-radius:999px;padding:2.5px 8.5px;font-size:10.4px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;
+  }
+  .mchip.active{background:var(--accent-soft, rgba(255,111,169,.22));color:var(--txt);border-color:var(--scene-active-bd, var(--accent))}
+  .model-list{max-height:244px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding-right:2px}
+  .model-item{
+    display:flex;align-items:center;gap:8px;padding:6.5px 9px;border-radius:10px;
+    border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.02);
+    cursor:pointer;min-width:0;transition:background-color .14s, border-color .14s;
+  }
+  .model-item:hover{background:rgba(255,255,255,.065)}
+  .model-item.selected{background:var(--accent-soft, rgba(255,111,169,.18));border-color:var(--scene-active-bd, var(--accent))}
+  .model-item.is-na{opacity:.62}
+  .mi-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2.5px}
+  .mi-head{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
+  .mi-name{font-size:11.7px;font-weight:700;color:var(--txt);word-break:break-all;line-height:1.25}
+  .mi-desc{font-size:10.5px;color:var(--dim);line-height:1.3;word-break:break-word}
+  .mi-tag{
+    font-size:9.6px;font-weight:700;padding:1px 6px;border-radius:999px;
+    white-space:nowrap;line-height:1.35;border:1px solid transparent;
+  }
+  .mi-tag.cost-free{background:rgba(74,222,128,.18);color:#4ade80;border-color:rgba(74,222,128,.36)}
+  .mi-tag.cost-quota{background:rgba(56,189,248,.18);color:#7dd3fc;border-color:rgba(56,189,248,.34)}
+  .mi-tag.cost-cheap{background:rgba(251,191,36,.16);color:#fcd34d;border-color:rgba(251,191,36,.32)}
+  .mi-tag.cost-paid{background:rgba(251,113,133,.16);color:#fda4af;border-color:rgba(251,113,133,.32)}
+  .mi-tag.cost-unk{background:rgba(148,163,184,.16);color:#cbd5e1;border-color:rgba(148,163,184,.28)}
+  .mi-tag.fit-best{background:var(--accent-soft, rgba(255,111,169,.22));color:#ffd6e7;border-color:var(--scene-active-bd, rgba(255,146,196,.55))}
+  .mi-tag.fit-fast{background:rgba(250,204,21,.14);color:#fde68a;border-color:rgba(250,204,21,.30)}
+  .mi-tag.fit-ok{background:rgba(148,163,184,.14);color:#e2e8f0;border-color:rgba(148,163,184,.24)}
+  .mi-tag.fit-slow{background:rgba(249,115,22,.18);color:#fdba74;border-color:rgba(249,115,22,.34)}
+  .mi-tag.fit-na{background:rgba(100,116,139,.20);color:#94a3b8;border-color:rgba(100,116,139,.32)}
+  .mi-ops{flex:0 0 auto;display:flex;align-items:center;gap:3px}
+  .model-item .mi-btn{
+    border:none;background:rgba(255,255,255,.07);color:var(--dim);border-radius:6px;
+    width:22px;height:21px;font-size:10.5px;cursor:pointer;padding:0;line-height:1;
+  }
+  .model-item .mi-btn:hover{color:var(--txt);background:rgba(255,255,255,.18)}
+  .model-empty{font-size:11px;color:var(--dim);padding:8px 4px;text-align:center}
+
+  .status-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;margin-top:8px}
+  .stat{display:flex;align-items:center;gap:7px;font-size:12px}
+  .stat .k{color:var(--dim);min-width:60px}
+  .led{width:8px;height:8px;border-radius:50%;background:rgba(128,138,158,.45);flex:0 0 auto}
+  .led.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .led.rec{background:var(--err);box-shadow:0 0 8px var(--err)}
+  .led.load{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+  .meter{height:6px;background:rgba(128,138,158,.20);border-radius:999px;overflow:hidden;margin-top:9px}
+  .meter .fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--ok),var(--accent),var(--err));transition:width .08s linear}
+  .last-box{
+    margin-top:9px;background:var(--card2);border:1px solid var(--line);border-radius:11px;
+    padding:8px 10px;font-size:12px;min-height:36px;color:var(--txt);word-break:break-all;
+  }
+  .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .llm-test-box{
+    display:none;margin-top:8px;background:var(--card2);border:1px solid var(--line);
+    border-radius:11px;padding:7px 10px;font-size:11.6px;line-height:1.5;word-break:break-all;
+  }
+  .cap{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:11.6px;font-weight:700}
+  .cap.rec{animation:pulse 1s infinite;border-color:var(--accent);color:var(--accent)}
+  @keyframes pulse{50%{opacity:.55}}
+  .hint{color:var(--dim);font-size:11px;margin-top:6px;line-height:1.45}
+
+  .footer{
+    position:fixed;left:0;right:0;bottom:0;z-index:20;
+    padding:9px 16px;background:var(--footer-bg, rgba(14,18,28,.88));
+    backdrop-filter:blur(18px);border-top:1px solid var(--line);
+  }
+  .footer-inner{
+    display:flex;gap:10px;justify-content:flex-end;align-items:center;
+    width:100%;max-width:860px;margin:0 auto;min-width:0;
+  }
+  #msg{font-size:11.6px;margin-right:auto;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* Responsive Breakpoints (narrow / split-screen / wide) */
+  @media (max-width: 560px){
+    body{padding:10px 10px 76px}
+    .card-head{padding:12px 14px}
+    .card-body{padding:4px 14px 13px}
+    .prof-editor{padding:8px 10px}
+    .row:not(.row-toggle){
+      flex-direction:column;align-items:stretch;gap:6px;padding:8px 0;
     }
-    .scene-btn:hover{
-      border-color:rgba(0,122,255,.45);
-      background-color:rgba(255,255,255,.88);
+    .row:not(.row-toggle) > label:not(.switch){flex:none;width:100%}
+    .row-control,.inline-group{
+      flex:none;width:100%;max-width:none;justify-content:flex-start;
     }
-    .scene-btn.active{
-      border-color:rgba(0,122,255,.78);
-      background-color:rgba(0,122,255,.12);
-      background-image:linear-gradient(145deg,rgba(255,255,255,.82) 0%,rgba(0,122,255,.08) 100%);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.96), 0 0 0 1px rgba(0,122,255,.24), 0 6px 18px rgba(0,122,255,.16);
-    }
+    .inline-group.wrap-xs{flex-wrap:wrap}
+    .inline-group.wrap-xs > input{flex:1 1 160px;width:auto}
+    input[type=range]{max-width:none}
+    .card-summary{max-width:38%}
+  }
+  @media (max-width: 460px){
+    .scene-grid,.status-grid{grid-template-columns:1fr}
+    .card-summary{display:none}
+    .card-chevron{margin-left:auto}
   }
 </style>
 </head>
 <body>
+<div class="app-shell">
   <div class="header-row">
     <h1><span class="brand">AuraMic</span> <span id="verTitle">灵声语音 v1.2.1</span> <span class="badge gpu" id="provBadge">GPU 初始化中</span></h1>
     <div class="theme-switch standalone-only" role="group" aria-label="爱弥斯双暗色主题">
@@ -263,189 +428,389 @@
       <button type="button" class="theme-pill-btn" data-theme="aemeath_mecha"><span class="swatch" style="background:linear-gradient(135deg,#ff8a3d,#fda4af)"></span>隧者兵装</button>
     </div>
   </div>
-  <div class="sub" id="subTitle">iOS 26 液态玻璃 · 浅色/深色自动适配 · Fun-ASR-Nano + SenseVoice 双引擎 · 简体中文锁定</div>
-
-  <div class="card standalone-only" id="sceneCard">
-    <h2><span class="dot" style="background:var(--accent)"></span>一键场景模式<span class="scene-state-pill" id="sceneStatePill">日常安静</span></h2>
-    <div class="scene-grid">
-      <button type="button" class="scene-btn" data-preset="music_focus" id="presetMusic">
-        <div class="scene-top"><span class="scene-title">音乐专注</span><span class="scene-cur">当前</span></div>
-        <div class="scene-desc">Broadcast 强降噪 · 高精度中文</div>
-        <div class="scene-meta">Fun-ASR-Nano · CUDA · VAD 0.55</div>
-      </button>
-      <button type="button" class="scene-btn" data-preset="quiet_daily" id="presetQuiet">
-        <div class="scene-top"><span class="scene-title">日常安静</span><span class="scene-cur">当前</span></div>
-        <div class="scene-desc">默认麦克风直采 · 零额外占用</div>
-        <div class="scene-meta">Fun-ASR-Nano · CUDA · VAD 0.42</div>
-      </button>
-      <button type="button" class="scene-btn" data-preset="fast_low_gpu" id="presetFast">
-        <div class="scene-top"><span class="scene-title">极速低占</span><span class="scene-cur">当前</span></div>
-        <div class="scene-desc">游戏/重负载 · 低显存毫秒响应</div>
-        <div class="scene-meta">SenseVoice · CUDA · VAD 0.45</div>
-      </button>
-      <button type="button" class="scene-btn" data-preset="zero_gpu" id="presetZero">
-        <div class="scene-top"><span class="scene-title">零显卡模式</span><span class="scene-cur">当前</span></div>
-        <div class="scene-desc">完全释放 RTX 4070 · 纯 CPU 兜底</div>
-        <div class="scene-meta">SenseVoice · CPU · VAD 0.45</div>
-      </button>
-    </div>
-    <div class="hint">切换「音乐专注 / 日常安静」复用同款模型，秒切不重载；手动修改设备、模型或参数后将标记为自定义。</div>
+  <div class="sub" id="subTitle">iOS 26 液态玻璃 · Fun-ASR-Nano + SenseVoice 双引擎 · 简体中文锁定</div>
+  <div class="util-bar standalone-only">
+    <button type="button" class="btn ghost sm" id="btnExpandAll">全部展开</button>
+    <button type="button" class="btn ghost sm" id="btnCollapseAll">全部折叠</button>
+    <span class="badge accent" id="topLlmBadge">AI 润色：仅本地清洗</span>
   </div>
 
-  <div class="card standalone-only" id="micCard">
-    <h2><span class="dot" style="background:var(--warn)"></span>输入麦克风与启动项</h2>
-    <div class="row">
-      <label>输入设备（按需开启，平时 0 占用）</label>
-      <div style="display:flex;gap:6px;align-items:center">
-        <select id="cfgMicDevice" style="min-width:240px"></select>
-        <button class="btn ghost" id="btnRefreshMic" title="刷新设备列表">刷新</button>
+  <!-- 1. 一键场景模式 -->
+  <div class="card standalone-only" id="sceneCard" data-card="sceneCard">
+    <div class="card-head">
+      <span class="dot" style="background:var(--accent)"></span>
+      <span class="card-title">一键场景模式</span>
+      <span class="card-summary" id="sumScene">日常安静</span>
+      <span class="card-chevron">▾</span>
+    </div>
+    <div class="card-body">
+      <div class="scene-grid">
+        <button type="button" class="scene-btn" data-preset="music_focus" id="presetMusic">
+          <div class="scene-top"><span class="scene-title">音乐专注</span><span class="scene-cur">当前</span></div>
+          <div class="scene-desc">Broadcast 强降噪 · 高精度中文</div>
+          <div class="scene-meta">Fun-ASR-Nano · CUDA · VAD 0.55</div>
+        </button>
+        <button type="button" class="scene-btn" data-preset="quiet_daily" id="presetQuiet">
+          <div class="scene-top"><span class="scene-title">日常安静</span><span class="scene-cur">当前</span></div>
+          <div class="scene-desc">TSP207 裸麦直采 · 零额外占用</div>
+          <div class="scene-meta">Fun-ASR-Nano · CUDA · VAD 0.42</div>
+        </button>
+        <button type="button" class="scene-btn" data-preset="fast_low_gpu" id="presetFast">
+          <div class="scene-top"><span class="scene-title">极速低占</span><span class="scene-cur">当前</span></div>
+          <div class="scene-desc">游戏/重负载 · 低显存毫秒响应</div>
+          <div class="scene-meta">SenseVoice · CUDA · VAD 0.45</div>
+        </button>
+        <button type="button" class="scene-btn" data-preset="zero_gpu" id="presetZero">
+          <div class="scene-top"><span class="scene-title">零显卡模式</span><span class="scene-cur">当前</span></div>
+          <div class="scene-desc">完全释放 RTX 4070 · 纯 CPU 兜底</div>
+          <div class="scene-meta">SenseVoice · CPU · VAD 0.45</div>
+        </button>
+      </div>
+      <div class="hint">可与下方「AI 润色与智能排版」同时开启，互不冲突；切换「音乐专注 / 日常安静」复用同款模型秒切不重载。</div>
+    </div>
+  </div>
+
+  <!-- 2. AI 润色与智能排版（多配置分类 · 模型拉取筛选） -->
+  <div class="card standalone-only" id="llmCard" data-card="llmCard">
+    <div class="card-head">
+      <span class="dot" style="background:var(--accent)"></span>
+      <span class="card-title">AI 润色与智能排版（多配置分类 · 国内直连）</span>
+      <span class="card-summary" id="sumLlm">未启用</span>
+      <span class="card-chevron">▾</span>
+    </div>
+    <div class="card-body">
+      <div class="row row-toggle">
+        <label for="cfgLlmPolish">启用 AI 润色排版</label>
+        <label class="switch"><input type="checkbox" id="cfgLlmPolish"><span class="slider"></span></label>
+      </div>
+      <div class="row">
+        <label>润色风格</label>
+        <div class="row-control">
+          <select id="cfgLlmStyle">
+            <option value="polish">流畅润色（去口癖 / 顺语序，推荐）</option>
+            <option value="light">轻量整理（保留原话，仅去口癖标点）</option>
+            <option value="concise">书面精炼（紧凑干练，适合发消息）</option>
+          </select>
+        </div>
+      </div>
+      <div class="row row-toggle">
+        <label for="cfgLlmNoThink">关闭思考模式（降延迟，推荐）</label>
+        <label class="switch"><input type="checkbox" id="cfgLlmNoThink"><span class="slider"></span></label>
+      </div>
+
+      <div class="hint" style="margin:7px 0 3px">已保存的配置分类（各自独立保存 API Key，点击秒切）：</div>
+      <div class="prof-bar" id="llmProfileList"></div>
+
+      <div class="prof-editor">
+        <div class="row">
+          <label>配置名称</label>
+          <div class="row-control">
+            <input type="text" class="left" id="profName" placeholder="例如：智谱免费主力">
+          </div>
+        </div>
+        <div class="row">
+          <label>服务商分类</label>
+          <div class="row-control">
+            <select id="profProvider">
+              <option value="zhipu">智谱 BigModel</option>
+              <option value="aliyun">阿里云百炼</option>
+              <option value="siliconflow">硅基流动</option>
+              <option value="deepseek">DeepSeek</option>
+              <option value="custom">自定义 (OpenAI 兼容)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <label>API Key（本配置独立保存）</label>
+          <div class="inline-group">
+            <input type="password" class="left" id="cfgLlmApiKey" placeholder="粘贴此分类专属 Key">
+            <button type="button" class="btn ghost sm" id="btnToggleKey">显示</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>接口地址 (Endpoint)</label>
+          <div class="row-control">
+            <input type="text" class="left" id="cfgLlmEndpoint" placeholder="https://open.bigmodel.cn/api/paas/v4/chat/completions">
+          </div>
+        </div>
+        <div class="row">
+          <label>当前使用模型 ID</label>
+          <div class="inline-group wrap-xs">
+            <input type="text" class="left" id="cfgLlmModel" placeholder="glm-4.7-flash">
+            <button type="button" class="btn ghost sm" id="btnFetchModels" title="尝试从接口动态拉取模型列表">拉取</button>
+            <button type="button" class="btn ghost sm" id="btnAddCustomModel" title="把输入框中的模型加入下方清单">+清单</button>
+          </div>
+        </div>
+
+        <div class="model-drawer">
+          <div class="model-guide" id="modelGuide">建议直接选标有「★ 润色推荐」的免费或极速模型。</div>
+          <div class="model-filter-row">
+            <input type="text" id="modelSearch" placeholder="筛选模型或用途，如 免费 / flash / 4.7 / turbo">
+            <button type="button" class="mchip active" data-mf="all">全部</button>
+            <button type="button" class="mchip" data-mf="best">★ 润色推荐</button>
+            <button type="button" class="mchip" data-mf="free">免费</button>
+            <button type="button" class="mchip" data-mf="chat">仅聊天(藏杂项)</button>
+            <button type="button" class="mchip" id="btnSortModels" title="按「润色推荐 → 免费 → 低价 → 付费 → 不可用」自动排序">推荐排序</button>
+          </div>
+          <div class="model-list" id="modelList"></div>
+        </div>
+
+        <div class="actions" style="margin-top:9px">
+          <button type="button" class="btn" id="btnSaveProfile">保存当前配置</button>
+          <button type="button" class="btn ghost" id="btnTestLlm">测试连通与速度</button>
+          <button type="button" class="btn ghost sm" id="btnProfUp" title="配置向前排列">↑ 前移</button>
+          <button type="button" class="btn ghost sm" id="btnProfDown" title="配置向后排列">↓ 后移</button>
+          <button type="button" class="btn danger sm" id="btnDelProfile" title="删除自定义配置">删除</button>
+        </div>
+        <div class="llm-test-box" id="llmTestRes"></div>
+      </div>
+      <div class="hint">智谱 / 阿里 / 硅基流动 / DeepSeek 均自动国内直连绕过代理；若官方未开放 <code>/models</code> 接口，会自动使用内置精选清单并支持手动添加任意模型 ID（如 <code>glm-4.7-flash</code>）。API Key 使用 Windows DPAPI 加密保存在本机，仅当前 Windows 账户可解密。</div>
+    </div>
+  </div>
+
+  <!-- 3. 实时状态 -->
+  <div class="card" id="statusCard" data-card="statusCard">
+    <div class="card-head">
+      <span class="dot" style="background:var(--ok)"></span>
+      <span class="card-title">实时状态</span>
+      <span class="card-summary" id="sumStatus">加载中</span>
+      <span class="card-chevron">▾</span>
+    </div>
+    <div class="card-body">
+      <div class="status-grid">
+        <div class="stat"><span class="k">模型状态</span><span class="led load" id="ledModel"></span><span id="txtModel">加载中...</span></div>
+        <div class="stat"><span class="k">录音状态</span><span class="led" id="ledRec"></span><span id="txtRec">待命</span></div>
+        <div class="stat"><span class="k">采样率</span><span id="txtSr">—</span></div>
+        <div class="stat"><span class="k">上次耗时</span><span id="txtLat">—</span></div>
+        <div class="stat"><span class="k">音频流</span><span class="led" id="ledStream"></span><span id="txtStream">未连接</span></div>
+        <div class="stat"><span class="k">累计上屏</span><span id="txtCount">0 段</span></div>
+      </div>
+      <div class="meter"><div class="fill" id="meterFill"></div></div>
+      <div class="last-box" id="lastText">等待语音识别结果…</div>
+      <div class="hint" id="errBox" style="color:var(--err);display:none"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="btnToggle">开始 / 停止</button>
+        <button type="button" class="btn ghost" id="btnShowFloat">显示悬浮窗</button>
+        <button type="button" class="btn ghost" id="btnResetPos">重置位置</button>
+        <button type="button" class="btn ghost" id="btnReloadModel">重载模型</button>
+        <button type="button" class="btn ghost standalone-only" id="btnUnloadModel">休眠释放内存</button>
       </div>
     </div>
-    <div class="row">
-      <label>切到「音乐专注」自动启动 NVIDIA Broadcast</label>
-      <span class="switch"><input type="checkbox" id="cfgAutoBroadcast"><span class="slider"></span></span>
-    </div>
-    <div class="row">
-      <label>开机自动启动</label>
-      <span class="switch"><input type="checkbox" id="cfgAutostart"><span class="slider"></span></span>
-    </div>
-    <div class="hint">可随时切换系统默认裸麦（零额外占用）或 NVIDIA Broadcast（AI 强力降噪）；关闭开机自启后，切入「音乐专注」会按需在后台静默拉起 Broadcast。</div>
   </div>
 
-  <div class="card">
-    <h2><span class="dot" style="background:var(--ok)"></span>实时状态</h2>
-    <div class="status-grid">
-      <div class="stat"><span class="k">模型状态</span><span class="led load" id="ledModel"></span><span id="txtModel">加载中...</span></div>
-      <div class="stat"><span class="k">录音状态</span><span class="led" id="ledRec"></span><span id="txtRec">待命</span></div>
-      <div class="stat"><span class="k">采样率</span><span id="txtSr">—</span></div>
-      <div class="stat"><span class="k">上次耗时</span><span id="txtLat">—</span></div>
-      <div class="stat"><span class="k">音频流</span><span class="led" id="ledStream"></span><span id="txtStream">未连接</span></div>
-      <div class="stat"><span class="k">累计上屏</span><span id="txtCount">0 段</span></div>
+  <!-- 4. 输入麦克风与启动项 -->
+  <div class="card standalone-only collapsed" id="micCard" data-card="micCard">
+    <div class="card-head">
+      <span class="dot" style="background:var(--warn)"></span>
+      <span class="card-title">输入麦克风与启动项</span>
+      <span class="card-summary" id="sumMic">系统默认</span>
+      <span class="card-chevron">▾</span>
     </div>
-    <div class="meter"><div class="fill" id="meterFill"></div></div>
-    <div class="last-box" id="lastText">等待语音识别结果…</div>
-    <div class="hint" id="errBox" style="color:var(--err);display:none"></div>
-    <div class="actions">
-      <button class="btn" id="btnToggle">开始 / 停止</button>
-      <button class="btn ghost" id="btnShowFloat">显示悬浮窗</button>
-      <button class="btn ghost" id="btnResetPos">重置位置</button>
-      <button class="btn ghost" id="btnReloadModel">重载模型</button>
+    <div class="card-body">
+      <div class="row">
+        <label>输入设备（平时 0 占用）</label>
+        <div class="inline-group">
+          <select id="cfgMicDevice"></select>
+          <button type="button" class="btn ghost sm" id="btnRefreshMic">刷新</button>
+        </div>
+      </div>
+      <div class="row row-toggle">
+        <label for="cfgAutoBroadcast">切到「音乐专注」自动启动 Broadcast</label>
+        <label class="switch"><input type="checkbox" id="cfgAutoBroadcast"><span class="slider"></span></label>
+      </div>
+      <div class="row row-toggle">
+        <label for="cfgAutostart">开机自动启动</label>
+        <label class="switch"><input type="checkbox" id="cfgAutostart"><span class="slider"></span></label>
+      </div>
+      <div class="hint">关闭开机自启后，切入「音乐专注」会按需在后台静默拉起 NVIDIA Broadcast；录音结束立刻释放通道。</div>
     </div>
   </div>
 
-  <div class="card">
-    <h2><span class="dot" style="background:var(--warn)"></span>识别引擎与中英优化</h2>
-    <div class="row">
-      <label>识别模型</label>
-      <select id="cfgModelEngine">
-        <option value="funasr_nano">Fun-ASR-Nano (Qwen3 底座 · 高精度抗口音)</option>
-        <option value="sense_voice">SenseVoice (极速低占用版)</option>
-      </select>
+  <!-- 5. 识别引擎与中英优化 -->
+  <div class="card collapsed" id="engineCard" data-card="engineCard">
+    <div class="card-head">
+      <span class="dot" style="background:var(--warn)"></span>
+      <span class="card-title">识别引擎与中英优化</span>
+      <span class="card-summary" id="sumEngine">Fun-ASR-Nano · 5分钟休眠</span>
+      <span class="card-chevron">▾</span>
     </div>
-    <div class="row">
-      <label>识别语言</label>
-      <select id="cfgLanguage">
-        <option value="zh">简体中文锁定 (推荐)</option>
-        <option value="auto">自动检测 (中/英/日/韩/粤)</option>
-        <option value="en">英文</option>
-        <option value="yue">粤语</option>
-        <option value="ja">日语</option>
-        <option value="ko">韩语</option>
-      </select>
+    <div class="card-body">
+      <div class="row">
+        <label>识别模型</label>
+        <div class="row-control">
+          <select id="cfgModelEngine">
+            <option value="funasr_nano">Fun-ASR-Nano (Qwen3 底座 · 高精度抗口音)</option>
+            <option value="sense_voice">SenseVoice (极速低占用版)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <label>识别语言</label>
+        <div class="row-control">
+          <select id="cfgLanguage">
+            <option value="zh">简体中文锁定 (推荐)</option>
+            <option value="auto">自动检测 (中/英/日/韩/粤)</option>
+            <option value="en">英文</option>
+            <option value="yue">粤语</option>
+            <option value="ja">日语</option>
+            <option value="ko">韩语</option>
+          </select>
+        </div>
+      </div>
+      <div class="row row-toggle">
+        <label for="cfgForceSimplified">强制输出简体中文</label>
+        <label class="switch"><input type="checkbox" id="cfgForceSimplified"><span class="slider"></span></label>
+      </div>
+      <div class="row">
+        <label>自定义热词 (逗号分隔)</label>
+        <div class="row-control">
+          <input type="text" class="left" id="cfgHotwords" placeholder="Gemini,Claude,ChatGPT,SillyTavern">
+        </div>
+      </div>
+      <div class="row row-toggle">
+        <label for="cfgUseItn">智能标点与数字 (ITN)</label>
+        <label class="switch"><input type="checkbox" id="cfgUseItn"><span class="slider"></span></label>
+      </div>
+      <div class="row row-toggle">
+        <label for="cfgCleanOral">本地 0 延迟去口癖 / 去结巴</label>
+        <label class="switch"><input type="checkbox" id="cfgCleanOral"><span class="slider"></span></label>
+      </div>
+      <div class="row standalone-only">
+        <label>空闲自动卸载模型（省内存）</label>
+        <div class="row-control">
+          <select id="cfgIdleUnloadMin">
+            <option value="0">永不卸载（秒开热备）</option>
+            <option value="3">3 分钟空闲后卸载</option>
+            <option value="5">5 分钟空闲后卸载 (推荐)</option>
+            <option value="10">10 分钟空闲后卸载</option>
+            <option value="15">15 分钟空闲后卸载</option>
+          </select>
+        </div>
+      </div>
+      <div class="row standalone-only">
+        <label>长时间没说话自动停止录音</label>
+        <div class="row-control">
+          <select id="cfgAutoStopMin">
+            <option value="0">关闭（一直聆听）</option>
+            <option value="1">1 分钟无人声后停止</option>
+            <option value="2">2 分钟无人声后停止</option>
+            <option value="3">3 分钟无人声后停止 (推荐)</option>
+            <option value="5">5 分钟无人声后停止</option>
+            <option value="10">10 分钟无人声后停止</option>
+          </select>
+        </div>
+      </div>
+      <div class="row row-toggle standalone-only">
+        <label for="cfgLogText">日志记录识别原文（关闭更保护隐私）</label>
+        <label class="switch"><input type="checkbox" id="cfgLogText"><span class="slider"></span></label>
+      </div>
+      <div class="row">
+        <label>推理设备</label>
+        <div class="row-control">
+          <select id="cfgProvider">
+            <option value="cuda">RTX GPU (CUDA 加速)</option>
+            <option value="cpu">CPU 模式 (0 GPU 占用)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <label>VAD 灵敏度阈值</label>
+        <div class="row-control">
+          <input type="number" id="cfgVadThr" min="0.1" max="0.9" step="0.05">
+        </div>
+      </div>
+      <div class="row">
+        <label>停顿自动分段 (ms)</label>
+        <div class="row-control">
+          <input type="number" id="cfgSilenceMs" min="200" max="3000" step="50">
+        </div>
+      </div>
+      <div class="row">
+        <label>单段最长时长 (秒)</label>
+        <div class="row-control">
+          <input type="number" id="cfgMaxSpeechSec" min="5" max="30" step="1">
+        </div>
+      </div>
+      <div class="hint">已预置常见英文/AI 热词，且中文模式严格过滤日语假名与韩文残留。</div>
     </div>
-    <div class="row">
-      <label>强制输出简体中文</label>
-      <span class="switch"><input type="checkbox" id="cfgForceSimplified"><span class="slider"></span></span>
-    </div>
-    <div class="row">
-      <label>自定义热词 (逗号分隔)</label>
-      <input type="text" class="left" id="cfgHotwords" placeholder="Gemini,Claude,ChatGPT,DeepSeek">
-    </div>
-    <div class="row">
-      <label>智能标点与数字 (ITN)</label>
-      <span class="switch"><input type="checkbox" id="cfgUseItn"><span class="slider"></span></span>
-    </div>
-    <div class="row">
-      <label>推理设备</label>
-      <select id="cfgProvider">
-        <option value="cuda">RTX GPU (CUDA 加速)</option>
-        <option value="cpu">CPU 模式 (0 GPU 占用)</option>
-      </select>
-    </div>
-    <div class="row">
-      <label>VAD 灵敏度阈值</label>
-      <input type="number" id="cfgVadThr" min="0.1" max="0.9" step="0.05">
-    </div>
-    <div class="row">
-      <label>停顿自动分段 (ms)</label>
-      <input type="number" id="cfgSilenceMs" min="200" max="3000" step="50">
-    </div>
-    <div class="row">
-      <label>单段最长时长 (秒)</label>
-      <input type="number" id="cfgMaxSpeechSec" min="5" max="30" step="1">
-    </div>
-    <div class="hint">已预置常见英文/AI 热词（Gemini、Claude、ChatGPT、DeepSeek 等），且中文模式严格过滤日语假名与韩文残留。</div>
   </div>
 
-  <div class="card">
-    <h2><span class="dot"></span>快捷键与悬浮窗</h2>
-    <div class="row">
-      <label>全局快捷键</label>
-      <div style="display:flex;gap:8px;align-items:center">
-        <span class="cap" id="hotkeyCap">F8</span>
-        <button class="btn ghost" id="btnCapture">录制</button>
+  <!-- 6. 快捷键与悬浮窗 -->
+  <div class="card collapsed" id="hotkeyCard" data-card="hotkeyCard">
+    <div class="card-head">
+      <span class="dot"></span>
+      <span class="card-title">快捷键与悬浮窗</span>
+      <span class="card-summary" id="sumHotkey">F8 · 切换</span>
+      <span class="card-chevron">▾</span>
+    </div>
+    <div class="card-body">
+      <div class="row row-toggle">
+        <label>全局快捷键</label>
+        <div style="display:flex;gap:8px;align-items:center;flex:0 0 auto">
+          <span class="cap" id="hotkeyCap">F8</span>
+          <button type="button" class="btn ghost sm" id="btnCapture">录制</button>
+        </div>
+      </div>
+      <div class="row row-toggle">
+        <label for="cfgEnabled">启用插件</label>
+        <label class="switch"><input type="checkbox" id="cfgEnabled"><span class="slider"></span></label>
+      </div>
+      <div class="row">
+        <label>触发模式</label>
+        <div class="row-control">
+          <select id="cfgTriggerMode">
+            <option value="toggle">点击 / 按键切换（长段推荐）</option>
+            <option value="push_to_talk">按住说话（松开上屏）</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <label>文字上屏方式</label>
+        <div class="row-control">
+          <select id="cfgInjectMode">
+            <option value="clipboard">剪贴板粘贴（酒馆/反重力最稳）</option>
+            <option value="unicode">Unicode 逐字输入</option>
+          </select>
+        </div>
+      </div>
+      <div class="row row-toggle">
+        <label for="cfgRestoreClip">粘贴后恢复原剪贴板</label>
+        <label class="switch"><input type="checkbox" id="cfgRestoreClip"><span class="slider"></span></label>
+      </div>
+      <div class="row row-toggle">
+        <label for="cfgShowFloat">显示桌面悬浮窗</label>
+        <label class="switch"><input type="checkbox" id="cfgShowFloat"><span class="slider"></span></label>
+      </div>
+      <div class="row">
+        <label>悬浮窗玻璃浓度 (<span id="lblOp">94</span>%)</label>
+        <div class="row-control">
+          <input type="range" id="cfgOpacity" min="40" max="100" step="2">
+        </div>
+      </div>
+      <div class="row row-toggle">
+        <label for="cfgSound">启停提示音</label>
+        <label class="switch"><input type="checkbox" id="cfgSound"><span class="slider"></span></label>
       </div>
     </div>
-    <div class="row">
-      <label>启用插件</label>
-      <span class="switch"><input type="checkbox" id="cfgEnabled"><span class="slider"></span></span>
-    </div>
-    <div class="row">
-      <label>触发模式</label>
-      <select id="cfgTriggerMode">
-        <option value="toggle">点击 / 按键切换（长段推荐）</option>
-        <option value="push_to_talk">按住说话（松开上屏）</option>
-      </select>
-    </div>
-    <div class="row">
-      <label>文字上屏方式</label>
-      <select id="cfgInjectMode">
-        <option value="clipboard">剪贴板粘贴（通用最稳）</option>
-        <option value="unicode">Unicode 逐字输入</option>
-      </select>
-    </div>
-    <div class="row">
-      <label>粘贴后恢复原剪贴板</label>
-      <span class="switch"><input type="checkbox" id="cfgRestoreClip"><span class="slider"></span></span>
-    </div>
-    <div class="row">
-      <label>显示桌面悬浮窗</label>
-      <span class="switch"><input type="checkbox" id="cfgShowFloat"><span class="slider"></span></span>
-    </div>
-    <div class="row">
-      <label>悬浮窗玻璃浓度 (<span id="lblOp">94</span>%)</label>
-      <input type="range" id="cfgOpacity" min="40" max="100" step="2">
-    </div>
-    <div class="row">
-      <label>启停提示音</label>
-      <span class="switch"><input type="checkbox" id="cfgSound"><span class="slider"></span></span>
-    </div>
   </div>
+</div>
 
   <div class="footer">
-    <span id="msg"></span>
-    <button class="btn" id="btnSave">保存并立即生效</button>
+    <div class="footer-inner">
+      <span id="msg"></span>
+      <button type="button" class="btn" id="btnSave">保存全部设置</button>
+    </div>
   </div>
 
 <script>
 (function(){
   "use strict";
-  var DEFAULT_HOTWORDS = "Gemini,Claude,ChatGPT,GPT,DeepSeek,OpenAI,GitHub,Python,CUDA,GPU,CPU,API,AuraMic";
+  var DEFAULT_HOTWORDS = "Gemini,Claude,ChatGPT,GPT,SillyTavern,Antigravity,MicYou,AuraMic,DeepSeek,OpenAI,GitHub,Python,CUDA,GPU,CPU,API";
   var IS_STANDALONE = !!window.__AURAMIC_TOKEN;
   if(IS_STANDALONE){
     document.body.classList.add("standalone");
     document.body.dataset.theme = "aemeath_starlight";
-    document.title = "AuraMic · 爱弥斯灵声 v2.2";
+    document.title = "AuraMic · 爱弥斯灵声 v2.5";
   }
 
   var reqId = 0, pending = {};
@@ -453,7 +818,7 @@
     return new Promise(function(resolve, reject){
       var id = ++reqId;
       pending[id] = {resolve:resolve, reject:reject};
-      parent.postMessage({__auramic_host:1, id:id, api:api, args:args||{}}, '*');
+      parent.postMessage({__micyou:1, id:id, api:api, args:args||{}}, '*');
       setTimeout(function(){
         if(pending[id]){ delete pending[id]; reject(new Error('timeout: '+api)); }
       }, 8000);
@@ -461,7 +826,7 @@
   }
   window.addEventListener('message', function(e){
     var d = e.data;
-    if(!d || d.__auramic_host !== 1 || !d.id) return;
+    if(!d || d.__micyou !== 1 || !d.id) return;
     var p = pending[d.id];
     if(!p) return;
     delete pending[d.id];
@@ -486,17 +851,126 @@
   function $(id){ return document.getElementById(id); }
   function showMsg(t, err){ $("msg").textContent = t; $("msg").style.color = err ? "var(--err)" : "var(--ok)"; }
   function num(v, d){ var n = parseFloat(v); return isNaN(n) ? d : n; }
-
-  if(IS_STANDALONE && $("verTitle")){
-    $("verTitle").textContent = "爱弥斯灵声 v2.2";
-    if($("subTitle")) $("subTitle").textContent = "Aemeath Edition · 星辉夜樱 / 隧者兵装 双暗色主题 · Fun-ASR-Nano + SenseVoice";
+  function escHtml(s){
+    return String(s || "").replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];
+    });
   }
 
-  var THEME_LABELS = {
-    aemeath_starlight: "星辉夜樱",
-    aemeath_mecha: "隧者兵装"
+  if(IS_STANDALONE && $("verTitle")){
+    $("verTitle").textContent = "爱弥斯灵声 v2.5";
+    if($("subTitle")) $("subTitle").textContent = "Aemeath Edition · 折叠卡片 · 多分类独立密钥 · 拉取筛选模型 · 密钥加密 · 无人声自动停录";
+  }
+
+  var THEME_LABELS = { aemeath_starlight: "星辉夜樱", aemeath_mecha: "隧者兵装" };
+  var SCENE_LABELS = {
+    music_focus: "音乐专注", quiet_daily: "日常安静",
+    fast_low_gpu: "极速低占", zero_gpu: "零显卡模式", custom: "自定义"
+  };
+  var PROVIDER_DEFAULTS = {
+    zhipu:       {
+      name: "智谱 BigModel",
+      endpoint: "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+      model: "glm-4.7-flash",
+      tip: "智谱选型：首选免费最新 glm-4.7-flash（其次 glm-4.5-flash / glm-4-flash）；带 x 或 plus/air 均为付费。",
+      models: ["glm-4.7-flash","glm-4.5-flash","glm-4-flash-250414","glm-4-flash","glm-4-flashx","glm-4-air","glm-4.5-air","glm-4-plus","glm-4v-flash"]
+    },
+    aliyun:      {
+      name: "阿里云百炼",
+      endpoint: "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+      model: "qwen-flash",
+      tip: "千问选型：新人每个模型各送 100 万免费 Token（90天）；平时首选 qwen-flash 或 qwen-turbo（超快极便宜）。",
+      models: ["qwen-flash","qwen-turbo","qwen-turbo-latest","qwen2.5-7b-instruct","qwen3-8b","qwen-plus","qwen-long","qwen-max","qwq-plus","qwen-vl-plus"]
+    },
+    siliconflow: {
+      name: "硅基流动",
+      endpoint: "https://api.siliconflow.cn/v1/chat/completions",
+      model: "Qwen/Qwen2.5-7B-Instruct",
+      tip: "硅基选型：不含 Pro/ 前缀的 7B~9B 开源模型通常长期免费；带 Pro/ 或 32B+/V3/R1 均为付费/赠金，向量/生图/语音不可润色。",
+      models: ["Qwen/Qwen2.5-7B-Instruct","THUDM/GLM-4-9B-0414","Qwen/Qwen3-8B","THUDM/glm-4-9b-chat","deepseek-ai/DeepSeek-R1-Distill-Qwen-7B","deepseek-ai/DeepSeek-V3","deepseek-ai/DeepSeek-R1","Qwen/Qwen2.5-72B-Instruct","Pro/Qwen/Qwen2.5-7B-Instruct","BAAI/bge-m3"]
+    },
+    deepseek:    {
+      name: "DeepSeek",
+      endpoint: "https://api.deepseek.com/chat/completions",
+      model: "deepseek-chat",
+      tip: "DeepSeek 选型：语音润色务必选 deepseek-chat（快且便宜）；deepseek-reasoner 是深度思考模型，耗时久不推荐。",
+      models: ["deepseek-chat","deepseek-reasoner"]
+    },
+    custom:      {
+      name: "自定义接口",
+      endpoint: "",
+      model: "",
+      tip: "自定义选型：点「拉取」后会自动按模型名标注用途、速度与常见费用类型（实际计费以你的服务商控制台为准）。",
+      models: []
+    }
   };
 
+  function defaultProfiles(){
+    return [
+      { id: "zhipu",       name: "智谱 BigModel", provider: "zhipu",       endpoint: PROVIDER_DEFAULTS.zhipu.endpoint,       apiKey: "", model: "glm-4.7-flash",            models: PROVIDER_DEFAULTS.zhipu.models.slice(),       builtin: true },
+      { id: "aliyun",      name: "阿里云百炼",    provider: "aliyun",      endpoint: PROVIDER_DEFAULTS.aliyun.endpoint,      apiKey: "", model: "qwen-turbo",               models: PROVIDER_DEFAULTS.aliyun.models.slice(),      builtin: true },
+      { id: "siliconflow", name: "硅基流动",      provider: "siliconflow", endpoint: PROVIDER_DEFAULTS.siliconflow.endpoint, apiKey: "", model: "Qwen/Qwen2.5-7B-Instruct", models: PROVIDER_DEFAULTS.siliconflow.models.slice(), builtin: true },
+      { id: "deepseek",    name: "DeepSeek",      provider: "deepseek",    endpoint: PROVIDER_DEFAULTS.deepseek.endpoint,    apiKey: "", model: "deepseek-chat",            models: PROVIDER_DEFAULTS.deepseek.models.slice(),    builtin: true }
+    ];
+  }
+
+  /* ── Collapsible Accordion Card State ─────────────────────────────────────── */
+  var CARD_STORE_KEY = "auramic_cards_v24";
+  var DEFAULT_COLLAPSED = { sceneCard: false, llmCard: false, statusCard: false, micCard: true, engineCard: true, hotkeyCard: true };
+  var cardState = {};
+
+  function loadCardState(){
+    try{
+      var raw = localStorage.getItem(CARD_STORE_KEY);
+      cardState = raw ? JSON.parse(raw) : {};
+    }catch(e){ cardState = {}; }
+    var cards = document.querySelectorAll(".card[data-card]");
+    for(var i = 0; i < cards.length; i++){
+      var id = cards[i].getAttribute("data-card");
+      var col = (typeof cardState[id] === "boolean") ? cardState[id] : !!DEFAULT_COLLAPSED[id];
+      if(col) cards[i].classList.add("collapsed");
+      else cards[i].classList.remove("collapsed");
+    }
+  }
+  function saveCardState(){
+    try{ localStorage.setItem(CARD_STORE_KEY, JSON.stringify(cardState)); }catch(e){}
+  }
+  function bindAccordion(){
+    var heads = document.querySelectorAll(".card[data-card] > .card-head");
+    for(var i = 0; i < heads.length; i++){
+      (function(head){
+        head.addEventListener("click", function(){
+          var card = head.parentElement;
+          var id = card.getAttribute("data-card");
+          var collapsed = card.classList.toggle("collapsed");
+          cardState[id] = collapsed;
+          saveCardState();
+        });
+      })(heads[i]);
+    }
+    if($("btnExpandAll")){
+      $("btnExpandAll").addEventListener("click", function(){
+        var cards = document.querySelectorAll(".card[data-card]");
+        for(var i = 0; i < cards.length; i++){
+          cards[i].classList.remove("collapsed");
+          cardState[cards[i].getAttribute("data-card")] = false;
+        }
+        saveCardState();
+      });
+    }
+    if($("btnCollapseAll")){
+      $("btnCollapseAll").addEventListener("click", function(){
+        var cards = document.querySelectorAll(".card[data-card]");
+        for(var i = 0; i < cards.length; i++){
+          cards[i].classList.add("collapsed");
+          cardState[cards[i].getAttribute("data-card")] = true;
+        }
+        saveCardState();
+      });
+    }
+  }
+
+  /* ── Theme & Scene helpers ────────────────────────────────────────────────── */
   function syncTheme(themeId){
     if(!IS_STANDALONE) return;
     var key = (themeId === "aemeath_mecha") ? "aemeath_mecha" : "aemeath_starlight";
@@ -508,34 +982,426 @@
     }
   }
 
-  var SCENE_LABELS = {
-    music_focus: "音乐专注",
-    quiet_daily: "日常安静",
-    fast_low_gpu: "极速低占",
-    zero_gpu: "零显卡模式",
-    custom: "自定义"
-  };
-
   function syncSceneCards(preset){
     if(!IS_STANDALONE) return;
     var key = preset || "custom";
     var btns = document.querySelectorAll(".scene-btn");
     for(var i = 0; i < btns.length; i++){
-      var b = btns[i];
-      if(b.getAttribute("data-preset") === key) b.classList.add("active");
-      else b.classList.remove("active");
+      if(btns[i].getAttribute("data-preset") === key) btns[i].classList.add("active");
+      else btns[i].classList.remove("active");
     }
-    var pill = $("sceneStatePill");
-    if(pill) pill.textContent = SCENE_LABELS[key] || "自定义";
+    if($("sumScene")) $("sumScene").textContent = SCENE_LABELS[key] || "自定义";
   }
 
-  var cfg = { hotkey: "f8", hotwords: DEFAULT_HOTWORDS, micDeviceId: "default", micDeviceName: "系统默认", scenePreset: "quiet_daily", themePreset: "aemeath_starlight", autoLaunchBroadcast: true };
+  var cfg = {
+    hotkey: "f8", hotwords: DEFAULT_HOTWORDS, micDeviceId: "default", micDeviceName: "系统默认",
+    scenePreset: "quiet_daily", themePreset: "aemeath_starlight", autoLaunchBroadcast: true,
+    idleUnloadMin: 5, cleanOral: true, llmPolish: false, llmPreset: "zhipu", llmProfileId: "zhipu",
+    llmEndpoint: PROVIDER_DEFAULTS.zhipu.endpoint, llmModel: "glm-4.7-flash",
+    llmApiKey: "", llmStyle: "polish", llmDisableThinking: true, llmTimeoutMs: 3000
+  };
+  var profiles = defaultProfiles();
+  var activeProfileId = "zhipu";
+  var modelFilterMode = "all";
+
   var saveKeys = [
     "enabled","hotkey","modelEngine","triggerMode","injectMode","restoreClipboard",
-    "provider","language","forceSimplified","useItn","hotwords",
+    "provider","language","forceSimplified","useItn","cleanOral","hotwords",
     "vadThreshold","silenceMs","maxSpeechSec",
     "showFloat","floatOpacity","soundFeedback"
   ];
+
+  function getActiveProfile(){
+    for(var i = 0; i < profiles.length; i++){
+      if(profiles[i].id === activeProfileId) return profiles[i];
+    }
+    if(profiles.length > 0){
+      activeProfileId = profiles[0].id;
+      return profiles[0];
+    }
+    return null;
+  }
+
+  function syncSummaries(){
+    if($("sumScene")) $("sumScene").textContent = SCENE_LABELS[cfg.scenePreset || "custom"] || "自定义";
+    if($("sumMic")) $("sumMic").textContent = cfg.micDeviceName || "系统默认";
+    var eng = (cfg.modelEngine === "sense_voice") ? "SenseVoice" : "Fun-ASR-Nano";
+    var unl = (cfg.idleUnloadMin > 0) ? (cfg.idleUnloadMin + "分钟休眠") : "常驻热备";
+    if($("sumEngine")) $("sumEngine").textContent = eng + " · " + unl;
+    var trig = (cfg.triggerMode === "push_to_talk") ? "按住说话" : "切换";
+    if($("sumHotkey")) $("sumHotkey").textContent = (cfg.hotkey || "f8").toUpperCase() + " · " + trig;
+
+    var prof = getActiveProfile();
+    var pname = prof ? prof.name : (cfg.llmPreset || "AI");
+    var mname = (prof && prof.model) ? prof.model : (cfg.llmModel || "");
+    var on = !!($("cfgLlmPolish") ? $("cfgLlmPolish").checked : cfg.llmPolish);
+    if($("sumLlm")){
+      $("sumLlm").textContent = on ? ("已启用 · " + pname + (mname ? " / " + mname : "")) : ("未启用 · " + pname);
+    }
+    if($("topLlmBadge")){
+      $("topLlmBadge").textContent = on
+        ? ("AI 润色：已开启 · " + pname + (mname ? " / " + mname : ""))
+        : "AI 润色：仅本地清洗";
+    }
+  }
+
+  /* ── Multi-Profile AI Manager ─────────────────────────────────────────────── */
+  function readEditorIntoProfile(p){
+    if(!p) return;
+    p.name = ($("profName").value || "").trim() || "未命名配置";
+    p.provider = $("profProvider").value || "custom";
+    p.apiKey = ($("cfgLlmApiKey").value || "").trim();
+    p.endpoint = ($("cfgLlmEndpoint").value || "").trim();
+    p.model = ($("cfgLlmModel").value || "").trim();
+    if(!Array.isArray(p.models)) p.models = [];
+    if(p.model && p.models.indexOf(p.model) === -1){
+      p.models.unshift(p.model);
+    }
+  }
+
+  function writeProfileToEditor(p){
+    if(!p) return;
+    $("profName").value = p.name || "";
+    $("profProvider").value = p.provider || "custom";
+    $("cfgLlmApiKey").value = p.apiKey || "";
+    $("cfgLlmEndpoint").value = p.endpoint || "";
+    $("cfgLlmModel").value = p.model || "";
+    $("btnDelProfile").disabled = !!p.builtin && profiles.length <= 1 || !!p.builtin;
+    renderModelList();
+    syncSummaries();
+  }
+
+  function renderProfileChips(){
+    if(!IS_STANDALONE) return;
+    var box = $("llmProfileList");
+    if(!box) return;
+    box.innerHTML = "";
+    profiles.forEach(function(p){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "prof-chip" + (p.id === activeProfileId ? " active" : "");
+      var hasKey = !!(p.apiKey && p.apiKey.trim());
+      btn.innerHTML = "<span class='pc-top'><span class='pc-dot" + (hasKey ? " has-key" : "") + "'></span>" +
+                      escHtml(p.name) + "</span>" +
+                      "<span class='pc-sub'>" + escHtml(p.model || "未选模型") + "</span>";
+      btn.addEventListener("click", function(){
+        /* Persist any unsaved text inside current editor back to its own profile before switching */
+        var prev = getActiveProfile();
+        if(prev && prev.id !== p.id) readEditorIntoProfile(prev);
+        activeProfileId = p.id;
+        renderProfileChips();
+        writeProfileToEditor(p);
+        persistProfilesAndActiveConfig(true);
+      });
+      box.appendChild(btn);
+    });
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "prof-add";
+    add.textContent = "+ 新建自定义";
+    add.addEventListener("click", function(){
+      var prev = getActiveProfile();
+      if(prev) readEditorIntoProfile(prev);
+      var newId = "custom_" + Date.now();
+      var np = {
+        id: newId, name: "自定义配置 " + (profiles.length + 1),
+        provider: "custom", endpoint: "", apiKey: "", model: "",
+        models: [], builtin: false
+      };
+      profiles.push(np);
+      activeProfileId = newId;
+      renderProfileChips();
+      writeProfileToEditor(np);
+      $("profName").focus();
+      $("profName").select();
+      showMsg("已新建自定义配置，填写后点「保存当前配置」");
+    });
+    box.appendChild(add);
+  }
+
+  /* ── Comprehensive Model Metadata Classifier (cost + fit + plain Chinese) ── */
+  var MODEL_META_EXACT = {
+    /* 智谱 BigModel */
+    "glm-4.7-flash":        { cost:"free",  costLbl:"免费",         fit:"best", fitLbl:"★ 润色推荐", desc:"智谱最新免费高速版（30B-A3B），中文润色首选", score:100 },
+    "glm-4.5-flash":        { cost:"free",  costLbl:"免费",         fit:"best", fitLbl:"★ 润色推荐", desc:"智谱免费高速轻量版，中文润色稳定流畅", score:96 },
+    "glm-4-flash-250414":   { cost:"free",  costLbl:"免费",         fit:"fast", fitLbl:"极速",       desc:"智谱 4.0 免费新版，无思考延迟、响应快", score:94 },
+    "glm-4-flash":          { cost:"free",  costLbl:"免费",         fit:"fast", fitLbl:"极速",       desc:"智谱经典免费高速版，零费用、延迟低", score:92 },
+    "glm-4-flashx":         { cost:"cheap", costLbl:"低价",         fit:"fast", fitLbl:"极速",       desc:"智谱付费高并发极速版，限流比免费版更宽", score:72 },
+    "glm-4-flashx-250414":  { cost:"cheap", costLbl:"低价",         fit:"fast", fitLbl:"极速",       desc:"智谱付费高并发 4.0 新版，稳定度高", score:72 },
+    "glm-4-air":            { cost:"cheap", costLbl:"低价",         fit:"ok",   fitLbl:"可用",       desc:"智谱高性价比轻量版，长句书面润色更细腻", score:66 },
+    "glm-4.5-air":          { cost:"cheap", costLbl:"低价",         fit:"ok",   fitLbl:"可用",       desc:"智谱 4.5 轻量付费版，文笔均衡（按量计费）", score:66 },
+    "glm-4-air-250414":     { cost:"cheap", costLbl:"低价",         fit:"ok",   fitLbl:"可用",       desc:"智谱 Air 新版，中文理解与改写更稳", score:66 },
+    "glm-4-plus":           { cost:"paid",  costLbl:"付费",         fit:"ok",   fitLbl:"大材小用",   desc:"智谱旗舰大模型，质量高但价格与延迟高于 Flash", score:45 },
+    "glm-4.5":              { cost:"paid",  costLbl:"付费",         fit:"ok",   fitLbl:"大材小用",   desc:"智谱旗舰对话/推理模型，做语音润色略浪费", score:42 },
+    "glm-4.7":              { cost:"paid",  costLbl:"付费",         fit:"ok",   fitLbl:"大材小用",   desc:"智谱旗舰模型，适合复杂写作，日常润色用 Flash", score:42 },
+    "glm-5":                { cost:"paid",  costLbl:"付费",         fit:"ok",   fitLbl:"大材小用",   desc:"智谱新一代旗舰模型，价格较高", score:40 },
+    "glm-4v-flash":         { cost:"free",  costLbl:"免费",         fit:"na",   fitLbl:"非文本",     desc:"视觉看图理解模型，不适合纯文字语音润色", score:8 },
+    /* 阿里云百炼 千问 */
+    "qwen-flash":           { cost:"quota", costLbl:"免费额度·极低价", fit:"best", fitLbl:"★ 润色推荐", desc:"千问新一代超快低价版，可关思考，实时润色首选", score:99 },
+    "qwen-turbo":           { cost:"quota", costLbl:"免费额度·极低价", fit:"best", fitLbl:"★ 润色推荐", desc:"千问经典极速版（约0.3元/百万Token），快且稳", score:97 },
+    "qwen-turbo-latest":    { cost:"quota", costLbl:"免费额度·极低价", fit:"best", fitLbl:"★ 润色推荐", desc:"千问 Turbo 最新快照版，语音润色快且便宜", score:95 },
+    "qwen2.5-7b-instruct":  { cost:"quota", costLbl:"免费额度·低价",   fit:"fast", fitLbl:"极速",       desc:"开源 7B 轻量指令版，速度很快、成本极低", score:88 },
+    "qwen3-8b":             { cost:"quota", costLbl:"免费额度·低价",   fit:"fast", fitLbl:"极速",       desc:"新一代 Qwen3 8B 轻量模型，中文流畅", score:88 },
+    "qwen2.5-14b-instruct": { cost:"quota", costLbl:"免费额度·低价",   fit:"ok",   fitLbl:"可用",       desc:"开源 14B 均衡版，书面改写比 7B 更稳", score:76 },
+    "qwen-plus":            { cost:"paid",  costLbl:"付费",            fit:"ok",   fitLbl:"可用",       desc:"千问均衡主力模型（约0.8元/百万），写作更强略慢", score:64 },
+    "qwen-plus-latest":     { cost:"paid",  costLbl:"付费",            fit:"ok",   fitLbl:"可用",       desc:"千问 Plus 最新版，质量高但成本高于 Flash/Turbo", score:64 },
+    "qwen-long":            { cost:"cheap", costLbl:"低价",            fit:"ok",   fitLbl:"可用",       desc:"超长文档分析专用，短句润色不如 Turbo 快", score:54 },
+    "qwen-max":             { cost:"paid",  costLbl:"付费",            fit:"ok",   fitLbl:"大材小用",   desc:"千问旗舰模型，价格高（约2.4元+/百万），润色浪费", score:40 },
+    "qwen-max-latest":      { cost:"paid",  costLbl:"付费",            fit:"ok",   fitLbl:"大材小用",   desc:"千问旗舰最新版，适合复杂推理而非口语整理", score:40 },
+    "qwq-plus":             { cost:"paid",  costLbl:"付费",            fit:"slow", fitLbl:"推理慢",     desc:"深度思考推理模型，输出长思考链，润色延迟高", score:22 },
+    "qwq-32b":              { cost:"paid",  costLbl:"付费",            fit:"slow", fitLbl:"推理慢",     desc:"推理思考型模型，语音润色等待太久不推荐", score:20 },
+    /* 硅基流动 */
+    "qwen/qwen2.5-7b-instruct":              { cost:"free", costLbl:"免费",      fit:"best", fitLbl:"★ 润色推荐", desc:"硅基免费 7B 中文主力，速度快、语音润色首选", score:100 },
+    "thudm/glm-4-9b-0414":                   { cost:"free", costLbl:"免费",      fit:"best", fitLbl:"★ 润色推荐", desc:"硅基免费智谱 9B 新版，中文表达自然流畅", score:98 },
+    "qwen/qwen3-8b":                         { cost:"free", costLbl:"免费",      fit:"best", fitLbl:"★ 润色推荐", desc:"硅基免费 Qwen3-8B，新一代轻量高速模型", score:96 },
+    "thudm/glm-4-9b-chat":                   { cost:"free", costLbl:"免费",      fit:"fast", fitLbl:"极速",       desc:"硅基免费智谱 9B 对话版，口语整理稳健", score:92 },
+    "qwen/qwen2-7b-instruct":                { cost:"free", costLbl:"免费",      fit:"fast", fitLbl:"极速",       desc:"硅基免费 Qwen2 7B，老牌轻量高速", score:86 },
+    "internlm/internlm2_5-7b-chat":          { cost:"free", costLbl:"免费",      fit:"fast", fitLbl:"极速",       desc:"硅基免费书生浦语 7B，中文语感不错", score:84 },
+    "deepseek-ai/deepseek-r1-distill-qwen-7b":{ cost:"free", costLbl:"免费",     fit:"slow", fitLbl:"推理慢",     desc:"免费 R1 蒸馏 7B，带思考过程偏慢，润色不推荐", score:34 },
+    "deepseek-ai/deepseek-v3":               { cost:"paid", costLbl:"付费/赠金", fit:"ok",   fitLbl:"可用",       desc:"满血 V3 对话模型，润色细腻但按量计费", score:60 },
+    "deepseek-ai/deepseek-r1":               { cost:"paid", costLbl:"付费/赠金", fit:"slow", fitLbl:"推理慢",     desc:"满血 R1 深度推理模型，思考耗时长不适合润色", score:22 },
+    "qwen/qwen2.5-72b-instruct":             { cost:"paid", costLbl:"付费/赠金", fit:"ok",   fitLbl:"大材小用",   desc:"72B 大参数模型，按量付费、速度慢于免费 7B", score:44 },
+    "baai/bge-m3":                           { cost:"free", costLbl:"免费",      fit:"na",   fitLbl:"不可用",     desc:"文本向量检索模型，不能用于文字润色", score:2 },
+    /* DeepSeek 官方 */
+    "deepseek-chat":        { cost:"cheap", costLbl:"低价", fit:"best", fitLbl:"★ 润色推荐", desc:"DeepSeek-V3 通用对话版，中文润色细腻、性价比极高", score:98 },
+    "deepseek-reasoner":    { cost:"paid",  costLbl:"付费", fit:"slow", fitLbl:"推理慢",     desc:"DeepSeek-R1 深度推理版，思考耗时长，润色不推荐", score:22 }
+  };
+
+  function annotateModel(rawId, provider){
+    var id = String(rawId || "").trim();
+    var l = id.toLowerCase();
+    var exact = MODEL_META_EXACT[l];
+    if(exact) return exact;
+
+    var isSF = (provider === "siliconflow" || l.indexOf("/") !== -1);
+    var isProPaid = (l.indexOf("pro/") === 0);
+
+    /* Non-chat / unsuitable models first */
+    if(/embed|bge-|bce-|rerank/.test(l)){
+      return { cost: isProPaid ? "paid" : (provider === "siliconflow" ? "free" : "cheap"),
+               costLbl: isProPaid ? "Pro 付费" : (provider === "siliconflow" ? "多为免费" : "低价"),
+               fit:"na", fitLbl:"不可用", desc:"向量/重排检索模型，不能用于文字润色", score:2 };
+    }
+    if(/flux|kolors|wanx|cogview|cogvideo|stable-diff|sdxl|t2v|i2v|video|image-gen|-image\b|image-|\bwan\d|dall/.test(l)){
+      return { cost:"paid", costLbl:"多为付费", fit:"na", fitLbl:"不可用", desc:"生图/视频生成模型，不能用于文字润色", score:1 };
+    }
+    if(/cosyvoice|whisper|sensevoice|paraformer|funasr|sambert|fishaudio|tts|asr|speech|audio|voice/.test(l)){
+      return { cost: isProPaid ? "paid" : "unk", costLbl: isProPaid ? "Pro 付费" : "见控制台", fit:"na", fitLbl:"不可用", desc:"语音识别/合成专用模型，不能用于文字润色", score:3 };
+    }
+    if(/-vl\b|_vl\b|vl-|vision|ocr|glm-4v|qvq|qwen-omni|omni|realtime|-s2s-|janus|minicpm-v|pixtral/.test(l)){
+      return { cost: (l.indexOf("flash") !== -1 && provider === "zhipu") ? "free" : "unk",
+               costLbl: (l.indexOf("flash") !== -1 && provider === "zhipu") ? "免费" : (isProPaid ? "Pro 付费" : "多为付费"),
+               fit:"na", fitLbl:"非文本", desc:"多模态/视觉/实时音视频模型，不适合纯文字润色", score:8 };
+    }
+    if(/qwen-mt|hunyuan-mt|translate/.test(l)){
+      return { cost: (provider === "siliconflow" && !isProPaid) ? "free" : "cheap",
+               costLbl: (provider === "siliconflow" && !isProPaid) ? "常见免费" : "低价",
+               fit:"na", fitLbl:"翻译专用", desc:"专用翻译模型，不适合中文口语润色", score:12 };
+    }
+
+    /* Reasoning models (slow for dictation polish) */
+    if(/\br1\b|r1-|qwq|reasoner|thinking|\bo1\b|\bo3\b/.test(l)){
+      return { cost: isProPaid ? "paid" : ((isSF && /7b|8b|1\.5b/.test(l)) ? "free" : "paid"),
+               costLbl: isProPaid ? "Pro 付费" : ((isSF && /7b|8b|1\.5b/.test(l)) ? "常见免费" : "多为付费"),
+               fit:"slow", fitLbl:"推理慢", desc:"深度思考推理模型，输出长思考链、耗时久，不推荐润色", score:24 };
+    }
+
+    /* Coder-specialized */
+    if(/coder|\bcode\b|codegen/.test(l)){
+      return { cost: isProPaid ? "paid" : "unk", costLbl: isProPaid ? "Pro 付费" : "见控制台",
+               fit:"ok", fitLbl:"代码专用", desc:"编程专用模型，口语润色不如通用 Flash/Turbo", score:32 };
+    }
+
+    /* SiliconFlow Pro/ prefix is always paid */
+    if(isProPaid){
+      return { cost:"paid", costLbl:"Pro 付费", fit: /flash|turbo|7b|8b|9b/.test(l) ? "fast" : "ok",
+               fitLbl: /flash|turbo|7b|8b|9b/.test(l) ? "极速" : "可用",
+               desc:"硅基 Pro 付费加速通道（限速更宽，按量计费）", score:50 };
+    }
+
+    /* Free / lightweight fast heuristic */
+    if(provider === "zhipu" && /flash/.test(l) && !/flashx/.test(l)){
+      return { cost:"free", costLbl:"免费", fit:"best", fitLbl:"★ 润色推荐", desc:"智谱 Flash 免费高速系列，适合实时语音润色", score:90 };
+    }
+    if(provider === "aliyun" && /qwen.*(flash|turbo)/.test(l)){
+      return { cost:"quota", costLbl:"免费额度·极低价", fit:"best", fitLbl:"★ 润色推荐", desc:"千问极速低价系列（新人享百万额度），适合润色", score:91 };
+    }
+    if(isSF && /\b(1\.5b|3b|4b|7b|8b|9b)\b|-7b|-8b|-9b/.test(l)){
+      return { cost:"free", costLbl:"常见免费", fit:"fast", fitLbl:"极速", desc:"硅基轻量开源模型（通常免费，以控制台为准）", score:82 };
+    }
+    if(/flash|turbo|lite|mini|nano|haiku|instant/.test(l)){
+      return { cost:"cheap", costLbl:"低价", fit:"fast", fitLbl:"极速", desc:"轻量高速对话模型，响应快、适合语音润色", score:74 };
+    }
+    if(/70b|72b|110b|235b|671b|\bmax\b|\bplus\b|opus|ultra|v3/.test(l)){
+      return { cost:"paid", costLbl:"多为付费", fit:"ok", fitLbl:"大材小用", desc:"大参数旗舰模型，质量高但价格与延迟较高", score:42 };
+    }
+    return { cost:"unk", costLbl:"见控制台", fit:"ok", fitLbl:"通用对话", desc:"通用文本模型（具体价格请以服务商控制台为准）", score:55 };
+  }
+
+  function sortModelsByRec(arr, provider){
+    return arr.slice().sort(function(a, b){
+      var ma = annotateModel(a, provider);
+      var mb = annotateModel(b, provider);
+      if(mb.score !== ma.score) return mb.score - ma.score;
+      return a < b ? -1 : (a > b ? 1 : 0);
+    });
+  }
+
+  function renderModelList(){
+    var box = $("modelList");
+    if(!box) return;
+    var p = getActiveProfile();
+    var prov = p ? (p.provider || "custom") : "custom";
+    var guide = $("modelGuide");
+    if(guide){
+      guide.textContent = (PROVIDER_DEFAULTS[prov] && PROVIDER_DEFAULTS[prov].tip) || PROVIDER_DEFAULTS.custom.tip;
+    }
+    var arr = (p && Array.isArray(p.models)) ? p.models : [];
+    var q = ($("modelSearch").value || "").trim().toLowerCase();
+    var cur = ($("cfgLlmModel").value || "").trim();
+    box.innerHTML = "";
+
+    var shown = 0;
+    arr.forEach(function(m, idx){
+      var meta = annotateModel(m, prov);
+      if(q){
+        var hay = (m + " " + meta.costLbl + " " + meta.fitLbl + " " + meta.desc).toLowerCase();
+        if(hay.indexOf(q) === -1) return;
+      }
+      if(modelFilterMode === "best" && meta.fit !== "best" && meta.fit !== "fast") return;
+      if(modelFilterMode === "free" && meta.cost !== "free" && meta.cost !== "quota") return;
+      if(modelFilterMode === "chat" && (meta.fit === "na" || meta.fit === "slow")) return;
+
+      shown++;
+      var row = document.createElement("div");
+      row.className = "model-item" + (m === cur ? " selected" : "") + (meta.fit === "na" ? " is-na" : "");
+      row.innerHTML =
+        "<div class='mi-body'>" +
+          "<div class='mi-head'>" +
+            "<span class='mi-name'>" + escHtml(m) + "</span>" +
+            "<span class='mi-tag cost-" + meta.cost + "'>" + escHtml(meta.costLbl) + "</span>" +
+            "<span class='mi-tag fit-" + meta.fit + "'>" + escHtml(meta.fitLbl) + "</span>" +
+          "</div>" +
+          "<div class='mi-desc'>" + escHtml(meta.desc) + "</div>" +
+        "</div>" +
+        "<div class='mi-ops'>" +
+          "<button type='button' class='mi-btn' data-act='up' title='上移'>↑</button>" +
+          "<button type='button' class='mi-btn' data-act='down' title='下移'>↓</button>" +
+          "<button type='button' class='mi-btn' data-act='del' title='移除'>×</button>" +
+        "</div>";
+      row.addEventListener("click", function(ev){
+        var act = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-act");
+        if(act === "up"){
+          ev.stopPropagation();
+          if(idx > 0){ var t = p.models[idx - 1]; p.models[idx - 1] = p.models[idx]; p.models[idx] = t; renderModelList(); }
+          return;
+        }
+        if(act === "down"){
+          ev.stopPropagation();
+          if(idx < p.models.length - 1){ var t2 = p.models[idx + 1]; p.models[idx + 1] = p.models[idx]; p.models[idx] = t2; renderModelList(); }
+          return;
+        }
+        if(act === "del"){
+          ev.stopPropagation();
+          p.models.splice(idx, 1);
+          renderModelList();
+          return;
+        }
+        $("cfgLlmModel").value = m;
+        p.model = m;
+        renderModelList();
+        renderProfileChips();
+        syncSummaries();
+      });
+      box.appendChild(row);
+    });
+    if(shown === 0){
+      box.innerHTML = "<div class='model-empty'>无匹配模型，可切换筛选标签、点「拉取」或手动输入后点「+清单」</div>";
+    }
+  }
+
+  async function persistProfilesAndActiveConfig(silentMsg){
+    if(!IS_STANDALONE) return;
+    var p = getActiveProfile();
+    if(p) readEditorIntoProfile(p);
+    try{
+      await apiFetch("/api/llm-profiles", "POST", profiles);
+      if(p){
+        var patch = {
+          scenePreset: cfg.scenePreset || "quiet_daily",
+          llmPolish: $("cfgLlmPolish").checked,
+          llmPreset: p.provider || "custom",
+          llmProfileId: p.id,
+          llmEndpoint: p.endpoint || "",
+          llmModel: p.model || "",
+          llmApiKey: p.apiKey || "",
+          llmStyle: $("cfgLlmStyle").value || "polish",
+          llmDisableThinking: $("cfgLlmNoThink").checked,
+          llmTimeoutMs: cfg.llmTimeoutMs || 3000
+        };
+        var updated = await apiFetch("/api/config", "POST", patch);
+        if(updated && typeof updated === "object") cfg = updated;
+      }
+      renderProfileChips();
+      syncSummaries();
+      if(!silentMsg) showMsg("已保存「" + (p ? p.name : "配置") + "」并立即生效");
+      else showMsg("已切换至「" + (p ? p.name : "配置") + "」");
+      return true;
+    }catch(e){
+      showMsg("保存失败: " + e.message, true);
+      return false;
+    }
+  }
+
+  async function loadProfiles(){
+    if(!IS_STANDALONE) return;
+    var loaded = null;
+    try{
+      var res = await apiFetch("/api/llm-profiles");
+      if(Array.isArray(res) && res.length > 0) loaded = res;
+    }catch(e){}
+    if(loaded){
+      profiles = loaded;
+      var dirty = false;
+      profiles.forEach(function(pr){
+        if(!Array.isArray(pr.models)) pr.models = [];
+        var pd = PROVIDER_DEFAULTS[pr.provider || ""];
+        if(pr.builtin && pd && Array.isArray(pd.models)){
+          pd.models.forEach(function(m){
+            if(pr.models.indexOf(m) === -1){
+              pr.models.push(m);
+              dirty = true;
+            }
+          });
+        }
+      });
+      if(dirty) apiFetch("/api/llm-profiles", "POST", profiles).catch(function(){});
+    } else {
+      profiles = defaultProfiles();
+      /* Seamless migration of existing v2.3 key & model into matching provider profile */
+      var targetProv = cfg.llmPreset || "zhipu";
+      var found = null;
+      for(var i = 0; i < profiles.length; i++){
+        if(profiles[i].id === targetProv || profiles[i].provider === targetProv){ found = profiles[i]; break; }
+      }
+      if(!found) found = profiles[0];
+      if(cfg.llmApiKey) found.apiKey = cfg.llmApiKey;
+      if(cfg.llmEndpoint) found.endpoint = cfg.llmEndpoint;
+      if(cfg.llmModel){
+        found.model = cfg.llmModel;
+        if(found.models.indexOf(cfg.llmModel) === -1) found.models.unshift(cfg.llmModel);
+      }
+      /* Ensure glm-4.7-flash is always selectable in Zhipu profile */
+      if(found.provider === "zhipu" && found.models.indexOf("glm-4.7-flash") === -1){
+        found.models.unshift("glm-4.7-flash");
+      }
+      apiFetch("/api/llm-profiles", "POST", profiles).catch(function(){});
+    }
+    activeProfileId = cfg.llmProfileId || cfg.llmPreset || (profiles[0] && profiles[0].id) || "zhipu";
+    if(!getActiveProfile() && profiles.length > 0) activeProfileId = profiles[0].id;
+    renderProfileChips();
+    writeProfileToEditor(getActiveProfile());
+  }
 
   function populateDevices(list){
     if(!IS_STANDALONE) return;
@@ -569,6 +1435,7 @@
     $("cfgLanguage").value = cfg.language || "zh";
     $("cfgForceSimplified").checked = cfg.forceSimplified !== false;
     $("cfgUseItn").checked = cfg.useItn !== false;
+    if($("cfgCleanOral")) $("cfgCleanOral").checked = cfg.cleanOral !== false;
     $("cfgHotwords").value = (typeof cfg.hotwords === "string") ? cfg.hotwords : DEFAULT_HOTWORDS;
     $("cfgVadThr").value = num(cfg.vadThreshold, 0.45);
     $("cfgSilenceMs").value = num(cfg.silenceMs, 1000);
@@ -581,10 +1448,17 @@
     if(IS_STANDALONE){
       $("cfgAutostart").checked = !!cfg.autostart;
       if($("cfgAutoBroadcast")) $("cfgAutoBroadcast").checked = cfg.autoLaunchBroadcast !== false;
+      if($("cfgIdleUnloadMin")) $("cfgIdleUnloadMin").value = String(cfg.idleUnloadMin != null ? cfg.idleUnloadMin : 5);
+      if($("cfgAutoStopMin")) $("cfgAutoStopMin").value = String(cfg.autoStopMin != null ? cfg.autoStopMin : 3);
+      if($("cfgLogText")) $("cfgLogText").checked = !!cfg.logText;
+      if($("cfgLlmPolish")) $("cfgLlmPolish").checked = !!cfg.llmPolish;
+      if($("cfgLlmStyle")) $("cfgLlmStyle").value = cfg.llmStyle || "polish";
+      if($("cfgLlmNoThink")) $("cfgLlmNoThink").checked = cfg.llmDisableThinking !== false;
       if(Array.isArray(cfg.devices)) populateDevices(cfg.devices);
       syncSceneCards(cfg.scenePreset);
       syncTheme(cfg.themePreset);
     }
+    syncSummaries();
   }
 
   async function loadConfig(){
@@ -593,6 +1467,7 @@
       if(v && typeof v === "object") cfg = v;
     }catch(e){}
     applyUi();
+    if(IS_STANDALONE) await loadProfiles();
   }
 
   async function saveConfig(){
@@ -607,6 +1482,7 @@
       language: $("cfgLanguage").value,
       forceSimplified: $("cfgForceSimplified").checked,
       useItn: $("cfgUseItn").checked,
+      cleanOral: $("cfgCleanOral") ? $("cfgCleanOral").checked : true,
       hotwords: ($("cfgHotwords").value || "").trim(),
       vadThreshold: num($("cfgVadThr").value, 0.45),
       silenceMs: Math.round(num($("cfgSilenceMs").value, 1000)),
@@ -622,20 +1498,47 @@
       next.micDeviceName = (opt && opt.dataset && opt.dataset.name) ? opt.dataset.name : "系统默认";
       next.autostart = $("cfgAutostart").checked;
       next.autoLaunchBroadcast = $("cfgAutoBroadcast") ? $("cfgAutoBroadcast").checked : true;
+      next.idleUnloadMin = $("cfgIdleUnloadMin") ? parseInt($("cfgIdleUnloadMin").value, 10) : 5;
+      next.autoStopMin = $("cfgAutoStopMin") ? parseInt($("cfgAutoStopMin").value, 10) : 3;
+      next.logText = $("cfgLogText") ? $("cfgLogText").checked : false;
       next.themePreset = cfg.themePreset || "aemeath_starlight";
-      next.scenePreset = "custom";
+
+      var sceneChanged =
+        (next.micDeviceId !== (cfg.micDeviceId || "default")) ||
+        (next.modelEngine !== (cfg.modelEngine || "funasr_nano")) ||
+        (next.provider !== (cfg.provider || "cuda")) ||
+        (Math.abs(next.vadThreshold - num(cfg.vadThreshold, 0.45)) > 0.001) ||
+        (next.silenceMs !== Math.round(num(cfg.silenceMs, 1000))) ||
+        (next.maxSpeechSec !== Math.round(num(cfg.maxSpeechSec, 15)));
+      next.scenePreset = sceneChanged ? "custom" : (cfg.scenePreset || "quiet_daily");
+
+      var p = getActiveProfile();
+      if(p){
+        readEditorIntoProfile(p);
+        next.llmPolish = $("cfgLlmPolish").checked;
+        next.llmPreset = p.provider || "custom";
+        next.llmProfileId = p.id;
+        next.llmModel = p.model || "";
+        next.llmEndpoint = p.endpoint || "";
+        next.llmApiKey = p.apiKey || "";
+        next.llmStyle = $("cfgLlmStyle").value || "polish";
+        next.llmDisableThinking = $("cfgLlmNoThink").checked;
+        next.llmTimeoutMs = cfg.llmTimeoutMs || 3000;
+      }
       try{
+        await apiFetch("/api/llm-profiles", "POST", profiles);
         var updated = await apiFetch("/api/config", "POST", next);
         cfg = updated || next;
         applyUi();
-        showMsg("已保存并立即生效");
+        renderProfileChips();
+        showMsg("已保存全部设置并立即生效");
       }catch(e){
-        showMsg("保存失败: "+e.message, true);
+        showMsg("保存失败: " + e.message, true);
       }
       return;
     }
     try{
-      for(var i=0;i<saveKeys.length;i++){
+      for(var i = 0; i < saveKeys.length; i++){
         var k = saveKeys[i];
         await call("set_config", {key:k, value:next[k]});
       }
@@ -644,10 +1547,11 @@
       applyUi();
       showMsg("已保存并生效");
     }catch(e){
-      showMsg("保存失败: "+e.message, true);
+      showMsg("保存失败: " + e.message, true);
     }
   }
 
+  /* ── Hotkey capture ───────────────────────────────────────────────────────── */
   var capturing = false, capSet = {};
   var MOD_ORDER = {lctrl:0,rctrl:1,ctrl:2,lalt:3,ralt:4,alt:5,lshift:6,rshift:7,shift:8,lwin:9,rwin:10,win:11};
   function keyNameFromEvent(e){
@@ -686,7 +1590,8 @@
     if(names.length){
       cfg.hotkey = names.join("+");
       $("hotkeyCap").textContent = cfg.hotkey.toUpperCase();
-      showMsg("已录入 " + cfg.hotkey.toUpperCase() + "，请点「保存并立即生效」");
+      syncSummaries();
+      showMsg("已录入 " + cfg.hotkey.toUpperCase() + "，请点「保存全部设置」");
     } else {
       $("hotkeyCap").textContent = (cfg.hotkey || "f8").toUpperCase();
     }
@@ -718,9 +1623,13 @@
     }
   }, true);
 
+  /* ── Live state polling ───────────────────────────────────────────────────── */
+  var pollBusy = false;
   async function pollState(){
+    if(pollBusy) return;
+    pollBusy = true;
     try{
-      var v = IS_STANDALONE ? await apiFetch("/api/config") : await call("get_config");
+      var v = IS_STANDALONE ? await apiFetch("/api/status") : await call("get_config");
       var p = (v && v.lastProbe) || {};
       var ready = !!p.modelReady;
       var prov = (p.activeProvider || "").toLowerCase();
@@ -728,11 +1637,14 @@
       var badge = $("provBadge");
       if(prov === "cuda"){ badge.textContent = "CUDA · " + eng; badge.className = "badge gpu"; }
       else if(prov === "cpu"){ badge.textContent = "CPU · " + eng; badge.className = "badge cpu"; }
+      else if(prov === "standby"){ badge.textContent = "休眠省内存 · " + eng; badge.className = "badge cpu"; }
       else if(p.state === "error"){ badge.textContent = "模型错误"; badge.className = "badge err"; }
       else { badge.textContent = "加载中…"; badge.className = "badge cpu"; }
 
       $("ledModel").className = "led" + (ready ? " on" : (p.state === "error" ? " rec" : " load"));
-      $("txtModel").textContent = ready ? (eng + " (" + (prov || "?").toUpperCase() + ")") : (p.state === "error" ? "加载失败" : "加载中...");
+      $("txtModel").textContent = ready
+        ? (eng + " (" + (prov || "?").toUpperCase() + ")")
+        : (prov === "standby" ? "休眠待命（按 F8 自动加载）" : (p.state === "error" ? "加载失败" : "加载中..."));
       $("ledRec").className = "led" + (p.recording ? " rec" : "");
       $("txtRec").textContent = p.recording ? "正在聆听" : (p.state === "recognizing" ? "识别上屏中" : "待命");
       $("ledStream").className = "led" + (p.streaming ? " on" : "");
@@ -740,11 +1652,15 @@
       $("txtSr").textContent = p.sampleRate ? (p.sampleRate + " Hz") : "—";
       $("txtLat").textContent = p.lastLatencyMs ? (p.lastLatencyMs + " ms") : "—";
       $("txtCount").textContent = (p.totalInjected || 0) + " 段";
+      if($("sumStatus")){
+        $("sumStatus").textContent = p.recording ? "正在聆听" : (prov === "standby" ? "休眠省内存" : (ready ? (prov.toUpperCase() + " · 待命") : "加载中"));
+      }
       var lvl = Math.min(100, Math.round((p.level || 0) * 260));
       $("meterFill").style.width = lvl + "%";
       if(p.lastText){ $("lastText").textContent = p.lastText; }
       if(p.error){ $("errBox").style.display = "block"; $("errBox").textContent = p.error; }
       else { $("errBox").style.display = "none"; }
+
       if(IS_STANDALONE && v && v.scenePreset && v.scenePreset !== cfg.scenePreset){
         cfg.scenePreset = v.scenePreset;
         syncSceneCards(cfg.scenePreset);
@@ -754,6 +1670,7 @@
         syncTheme(cfg.themePreset);
       }
     }catch(e){}
+    finally{ pollBusy = false; }
   }
 
   function doAction(action){
@@ -761,20 +1678,195 @@
     return call("trigger", {action:action});
   }
 
+  /* ── Wire events ──────────────────────────────────────────────────────────── */
+  loadCardState();
+  bindAccordion();
+
   $("cfgOpacity").addEventListener("input", function(){ $("lblOp").textContent = this.value; });
   $("btnSave").addEventListener("click", saveConfig);
   $("btnToggle").addEventListener("click", function(){ doAction("toggle").catch(function(){}); });
   $("btnShowFloat").addEventListener("click", function(){ doAction("show_float").catch(function(){}); });
   $("btnResetPos").addEventListener("click", function(){ doAction("reset_pos").catch(function(){}); });
   $("btnReloadModel").addEventListener("click", function(){ doAction("reload_model").catch(function(){}); showMsg("已请求重载模型"); });
+  if($("btnUnloadModel")){
+    $("btnUnloadModel").addEventListener("click", function(){
+      doAction("unload_model").then(function(){ showMsg("已休眠释放内存，下次按快捷键自动加载"); }).catch(function(){});
+    });
+  }
   if($("btnRefreshMic")){
     $("btnRefreshMic").addEventListener("click", function(){
-      apiFetch("/api/config").then(function(v){
+      apiFetch("/api/config?refresh=1").then(function(v){
         if(v && Array.isArray(v.devices)){ populateDevices(v.devices); showMsg("已刷新麦克风列表"); }
       }).catch(function(){});
     });
   }
+
   if(IS_STANDALONE){
+    $("cfgLlmPolish").addEventListener("change", function(){
+      syncSummaries();
+      persistProfilesAndActiveConfig(true).then(function(ok){
+        if(!ok) return;
+        var on = $("cfgLlmPolish").checked;
+        var hasKey = !!($("cfgLlmApiKey").value || "").trim();
+        showMsg(on
+          ? (hasKey ? "已开启 AI 润色（可与音乐专注并行）" : "已开启 AI 润色，请在下方填写并保存 API Key")
+          : "已关闭 AI 润色，仅使用本地清洗");
+      });
+    });
+    $("cfgLlmStyle").addEventListener("change", function(){
+      syncSummaries();
+      persistProfilesAndActiveConfig(true).then(function(ok){
+        if(ok) showMsg("已切换润色风格并生效");
+      });
+    });
+    $("cfgLlmNoThink").addEventListener("change", function(){
+      persistProfilesAndActiveConfig(true).then(function(ok){
+        if(ok) showMsg($("cfgLlmNoThink").checked ? "已关闭思考模式（降延迟）" : "已允许模型思考模式");
+      });
+    });
+    $("profProvider").addEventListener("change", function(){
+      var pd = PROVIDER_DEFAULTS[this.value];
+      if(pd && !$("cfgLlmEndpoint").value.trim()){
+        $("cfgLlmEndpoint").value = pd.endpoint;
+      }
+      if(pd && pd.models.length && !$("cfgLlmModel").value.trim()){
+        $("cfgLlmModel").value = pd.model;
+      }
+    });
+    $("btnToggleKey").addEventListener("click", function(){
+      var el = $("cfgLlmApiKey");
+      var show = (el.type === "password");
+      el.type = show ? "text" : "password";
+      this.textContent = show ? "隐藏" : "显示";
+    });
+    $("modelSearch").addEventListener("input", renderModelList);
+    var mchips = document.querySelectorAll(".mchip[data-mf]");
+    for(var mi = 0; mi < mchips.length; mi++){
+      (function(ch){
+        ch.addEventListener("click", function(){
+          for(var j = 0; j < mchips.length; j++) mchips[j].classList.remove("active");
+          ch.classList.add("active");
+          modelFilterMode = ch.getAttribute("data-mf") || "all";
+          renderModelList();
+        });
+      })(mchips[mi]);
+    }
+    if($("btnSortModels")){
+      $("btnSortModels").addEventListener("click", function(){
+        var p = getActiveProfile();
+        if(!p || !Array.isArray(p.models)) return;
+        p.models = sortModelsByRec(p.models, p.provider || "custom");
+        renderModelList();
+        showMsg("已按「润色推荐 → 免费 → 低价 → 付费 → 不可用」自动排序");
+      });
+    }
+    $("btnAddCustomModel").addEventListener("click", function(){
+      var p = getActiveProfile();
+      var m = ($("cfgLlmModel").value || "").trim();
+      if(!p || !m){ showMsg("请先在模型框输入模型 ID", true); return; }
+      if(!Array.isArray(p.models)) p.models = [];
+      if(p.models.indexOf(m) === -1) p.models.unshift(m);
+      p.model = m;
+      renderModelList();
+      renderProfileChips();
+      showMsg("已将「" + m + "」加入清单，请点「保存当前配置」");
+    });
+    $("btnFetchModels").addEventListener("click", function(){
+      var p = getActiveProfile();
+      var btn = this;
+      var box = $("llmTestRes");
+      btn.disabled = true;
+      btn.textContent = "拉取中…";
+      apiFetch("/api/action", "POST", {
+        action: "fetch_models",
+        llmEndpoint: $("cfgLlmEndpoint").value.trim(),
+        llmApiKey: $("cfgLlmApiKey").value.trim()
+      }).then(function(r){
+        if(r && r.ok && Array.isArray(r.models) && r.models.length > 0 && p){
+          var merged = [];
+          (p.models || []).forEach(function(m){ if(merged.indexOf(m) === -1) merged.push(m); });
+          r.models.forEach(function(m){ if(merged.indexOf(m) === -1) merged.push(m); });
+          p.models = sortModelsByRec(merged, p.provider || "custom");
+          renderModelList();
+          showMsg("已拉取 " + r.models.length + " 个模型并自动标注排序（耗时 " + r.latencyMs + " ms）");
+          box.style.display = "block";
+          box.style.color = "var(--ok)";
+          box.textContent = "✓ 成功拉取 " + r.models.length + " 个模型，已全部标注费用与用途并把推荐模型排到最前（耗时 " + r.latencyMs + " ms）。";
+        } else {
+          showMsg((r && r.error) || "未开放模型列表，使用内置清单", true);
+          box.style.display = "block";
+          box.style.color = "var(--warn)";
+          box.textContent = "提示：" + ((r && r.error) || "拉取失败") + "（可直接手动输入任意模型 ID 如 glm-4.7-flash 并点「+清单」）";
+        }
+      }).catch(function(e){
+        showMsg("拉取失败: " + e.message, true);
+      }).finally(function(){
+        btn.disabled = false;
+        btn.textContent = "拉取";
+      });
+    });
+    $("btnSaveProfile").addEventListener("click", function(){
+      persistProfilesAndActiveConfig(false);
+    });
+    $("btnProfUp").addEventListener("click", function(){
+      var idx = profiles.findIndex(function(x){ return x.id === activeProfileId; });
+      if(idx > 0){
+        var tmp = profiles[idx - 1]; profiles[idx - 1] = profiles[idx]; profiles[idx] = tmp;
+        renderProfileChips();
+        apiFetch("/api/llm-profiles", "POST", profiles).catch(function(){});
+        showMsg("已前移当前配置");
+      }
+    });
+    $("btnProfDown").addEventListener("click", function(){
+      var idx = profiles.findIndex(function(x){ return x.id === activeProfileId; });
+      if(idx >= 0 && idx < profiles.length - 1){
+        var tmp = profiles[idx + 1]; profiles[idx + 1] = profiles[idx]; profiles[idx] = tmp;
+        renderProfileChips();
+        apiFetch("/api/llm-profiles", "POST", profiles).catch(function(){});
+        showMsg("已后移当前配置");
+      }
+    });
+    $("btnDelProfile").addEventListener("click", function(){
+      var p = getActiveProfile();
+      if(!p || p.builtin){ showMsg("内置分类不可删除", true); return; }
+      profiles = profiles.filter(function(x){ return x.id !== p.id; });
+      activeProfileId = profiles[0] ? profiles[0].id : "zhipu";
+      renderProfileChips();
+      writeProfileToEditor(getActiveProfile());
+      persistProfilesAndActiveConfig(true);
+      showMsg("已删除配置「" + p.name + "」");
+    });
+    $("btnTestLlm").addEventListener("click", function(){
+      var box = $("llmTestRes");
+      var btn = this;
+      box.style.display = "block";
+      box.style.color = "var(--dim)";
+      box.textContent = "正在测试国内直连与润色速度…";
+      btn.disabled = true;
+      apiFetch("/api/action", "POST", {
+        action: "test_llm",
+        llmEndpoint: $("cfgLlmEndpoint").value.trim(),
+        llmModel: $("cfgLlmModel").value.trim(),
+        llmApiKey: $("cfgLlmApiKey").value.trim(),
+        llmStyle: $("cfgLlmStyle").value,
+        llmDisableThinking: $("cfgLlmNoThink").checked,
+        llmTimeoutMs: cfg.llmTimeoutMs || 3000
+      }).then(function(r){
+        if(r && r.ok){
+          box.style.color = "var(--ok)";
+          box.innerHTML = "<b>✓ 连通成功 · 耗时 " + r.latencyMs + " ms</b><br>"
+            + "<span style='color:var(--dim)'>原文：</span>" + escHtml(r.input || "") + "<br>"
+            + "<span style='color:var(--dim)'>润色：</span><span style='color:var(--txt)'>" + escHtml(r.output || "") + "</span>";
+        } else {
+          box.style.color = "var(--err)";
+          box.textContent = "✗ 测试失败（" + (r && r.latencyMs ? r.latencyMs + " ms" : "未连接") + "）：" + ((r && r.error) || "未知错误");
+        }
+      }).catch(function(e){
+        box.style.color = "var(--err)";
+        box.textContent = "✗ 请求出错：" + e.message;
+      }).finally(function(){ btn.disabled = false; });
+    });
+
     var themeBtns = document.querySelectorAll(".theme-pill-btn");
     for(var ti = 0; ti < themeBtns.length; ti++){
       (function(btn){
@@ -811,7 +1903,7 @@
   }
 
   loadConfig();
-  setInterval(pollState, 350);
+  setInterval(pollState, 400);
 })();
 </script>
 </body>
